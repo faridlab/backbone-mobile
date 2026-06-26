@@ -15,7 +15,6 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
-import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.plugins.plugin
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
@@ -129,8 +128,39 @@ object HttpClientFactory {
             } else {
                 LogLevel.NONE
             }
-            logger = Logger.SIMPLE
+            // Custom logger that keeps the request line, headers, and JSON bodies
+            // but replaces binary/multipart bodies (e.g. file/image uploads) with a
+            // placeholder — so uploads still appear in the log (you can see the
+            // endpoint + response) without dumping tens of KB of raw bytes.
+            logger = object : Logger {
+                override fun log(message: String) = println(stripBinaryBody(message))
+            }
         }
+    }
+
+    /** Matches a Ktor log line announcing a binary/multipart body content type. */
+    private val binaryBodyContentType = Regex(
+        "BODY Content-Type: (multipart|image|application/octet-stream)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Replace the `BODY START … BODY END` section of a Ktor log message with a
+     * placeholder when the body is binary/multipart, leaving the request line,
+     * headers, and any JSON body intact. No-op for non-binary messages.
+     */
+    private fun stripBinaryBody(message: String): String {
+        if (!binaryBodyContentType.containsMatchIn(message)) return message
+        val startMarker = message.indexOf("BODY START")
+        if (startMarker < 0) return message
+        val newlineAfterStart = message.indexOf('\n', startMarker)
+        if (newlineAfterStart < 0) return message
+        val bodyStart = newlineAfterStart + 1
+        val bodyEnd = message.indexOf("BODY END", bodyStart)
+        if (bodyEnd < 0) return message
+        return message.substring(0, bodyStart) +
+            "…[binary body omitted]\n" +
+            message.substring(bodyEnd)
     }
 
     /**
