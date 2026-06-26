@@ -59,6 +59,14 @@ class CacheDao {
     }
 
     /**
+     * Remove all entries whose key starts with [prefix].
+     * Useful for invalidating parameterized list caches (e.g. "orders:list:*").
+     */
+    fun removeByPrefix(prefix: String) {
+        queries.deleteByKeyPrefix("$prefix%")
+    }
+
+    /**
      * Remove all expired entries.
      */
     fun cleanup() {

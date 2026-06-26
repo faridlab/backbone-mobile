@@ -2,6 +2,8 @@
 
 Backbone follows DDD + Clean Architecture on Kotlin Multiplatform, structured as a modular monolith. It mirrors the backbone (Rust) architecture on the mobile side: every business module owns its own domain, bounded contexts do not leak entities, and the infrastructure layer is shared framework code.
 
+> This file is the **high-level map**. For the deep rules — layer dependency contract, DDD building blocks, SOLID examples, clean-code limits, the workflow-service pattern, SWR, and the AI behavioural rules — see [`architecture/README.md`](architecture/README.md).
+
 ## Layers
 
 ```
