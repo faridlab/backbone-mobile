@@ -36,6 +36,12 @@ deleteByKey:
 DELETE FROM entity_cache
 WHERE cache_key = ?;
 
+-- Delete every entry whose key matches a LIKE pattern (e.g. "orders:list:%").
+-- Used to invalidate all parameterized list caches for an entity after a write.
+deleteByKeyPrefix:
+DELETE FROM entity_cache
+WHERE cache_key LIKE ?;
+
 -- Delete all expired entries
 deleteExpired:
 DELETE FROM entity_cache
