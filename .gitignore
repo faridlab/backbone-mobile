@@ -8,3 +8,5 @@ android/build/
 */build/
 android/google-services.json
 .claude/
+# graphify knowledge graph (local, not committed)
+graphify-out/
