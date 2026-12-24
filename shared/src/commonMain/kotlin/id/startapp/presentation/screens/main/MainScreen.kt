@@ -57,10 +57,8 @@ import id.startapp.presentation.screens.auth.AuthScreen
 import id.startapp.presentation.screens.home.HomeScreen
 import id.startapp.presentation.screens.inbox.InboxScreen
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
+import id.startapp.presentation.ui.layout.WindowWidthClass
 import id.startapp.presentation.words.LocalWords
-
-/** From this width the tabs are a rail at the side instead of a bar at the bottom. */
-private val RAIL_MIN_WIDTH = 600.dp
 
 private class TabItem(
     val config: MainComponent.Config,
@@ -147,7 +145,8 @@ private fun Tabs(
     modifier: Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxWidth >= RAIL_MIN_WIDTH) {
+        // A window wider than a phone held upright has the tabs as a rail at the side.
+        if (WindowWidthClass.of(maxWidth) != WindowWidthClass.Compact) {
             Row(Modifier.fillMaxSize()) {
                 Rail(items, selected, component::select)
                 val railSide = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
