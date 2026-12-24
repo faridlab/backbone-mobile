@@ -19,6 +19,7 @@ class AuthRepositoryImpl(
     private val authApiClient: AuthApi,
     private val tokenStorage: TokenStorage,
     private val profileCache: UserProfileCache? = null,
+    private val clearLocalUserData: suspend () -> Result<Unit> = { Result.Success(Unit) },
 ) : AuthRepository {
 
     override suspend fun login(email: String, password: String): Result<AuthToken> {
@@ -40,19 +41,18 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun logout(): Result<Unit> {
-        return try {
+        try {
             // Call logout API if needed
             authApiClient.logout()
             // Clear local tokens, cached profile
             tokenStorage.clearToken()
             profileCache?.clear()
-            Result.Success(Unit)
         } catch (e: Exception) {
             // Even if API call fails, clear all local state
             tokenStorage.clearToken()
             profileCache?.clear()
-            Result.Success(Unit)
         }
+        return clearLocalUserData()
     }
 
     override suspend fun refreshToken(): Result<AuthToken> {

@@ -133,6 +133,13 @@ class OutboxDao {
     }
 
     /**
+     * Delete every entry, including the ones that were never sent (logout).
+     */
+    fun deleteAll() {
+        queries.deleteAll()
+    }
+
+    /**
      * Delete a specific entry (discard by user).
      */
     fun deleteById(id: String) {

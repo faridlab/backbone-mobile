@@ -131,6 +131,38 @@ class AuthRepositoryImplTest {
         assertNull(tokenStorage.storedToken)
     }
 
+    @Test
+    fun `logout clears local user data whether or not the API call works`() = runTest {
+        for (apiThrows in listOf(false, true)) {
+            var clearCount = 0
+            val repo = AuthRepositoryImpl(
+                authApiClient = FakeAuthApiClientForRepo(logoutThrows = apiThrows),
+                tokenStorage = FakeTokenStorage(),
+                clearLocalUserData = {
+                    clearCount++
+                    Result.Success(Unit)
+                },
+            )
+
+            repo.logout()
+
+            assertEquals(1, clearCount)
+        }
+    }
+
+    @Test
+    fun `logout reports local user data it could not clear but still removes the token`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val repo = AuthRepositoryImpl(
+            authApiClient = FakeAuthApiClientForRepo(),
+            tokenStorage = tokenStorage,
+            clearLocalUserData = { Result.Error(NetworkError.DatabaseError()) },
+        )
+
+        assertIs<Result.Error>(repo.logout())
+        assertNull(tokenStorage.storedToken)
+    }
+
     // ========================
     // refreshToken
     // ========================

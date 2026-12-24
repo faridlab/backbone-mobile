@@ -113,6 +113,10 @@ deleteSynced:
 DELETE FROM sync_outbox
 WHERE status = 'synced';
 
+-- Delete every entry, synced or not (for logout)
+deleteAll:
+DELETE FROM sync_outbox;
+
 -- Delete a specific entry (discard)
 deleteById:
 DELETE FROM sync_outbox
