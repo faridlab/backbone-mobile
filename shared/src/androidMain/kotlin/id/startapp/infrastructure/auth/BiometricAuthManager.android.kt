@@ -79,7 +79,7 @@ actual class BiometricAuthManager actual constructor() {
             val promptInfo = BiometricPrompt.PromptInfo.Builder()
                 .setTitle("Verifikasi Biometrik")
                 .setSubtitle(reason)
-                .setNegativeButtonText("Gunakan PIN")
+                .setNegativeButtonText("Batal")
                 .setAllowedAuthenticators(BIOMETRIC_STRONG or BIOMETRIC_WEAK)
                 .build()
 
