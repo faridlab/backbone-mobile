@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class BrandTest {
 
@@ -19,5 +20,13 @@ class BrandTest {
         assertNull(brand.darkAction)
         assertNull(brand.buttonShape)
         assertEquals(Shapes(), brand.shapes)
+    }
+
+    @Test
+    fun `a tab's selected icon is its icon unless given`() {
+        val icons = Brand().homeIcon
+
+        assertSame(icons.icon, icons.selected)
+        assertEquals(TabMark.Pill, NavigationStyle().mark)
     }
 }
