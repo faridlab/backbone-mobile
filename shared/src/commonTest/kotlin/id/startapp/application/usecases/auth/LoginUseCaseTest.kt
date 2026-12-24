@@ -1,7 +1,7 @@
 package id.startapp.application.usecases.auth
 
 import id.startapp.application.security.RateLimiter
-import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import kotlinx.coroutines.test.runTest
@@ -20,8 +20,8 @@ class LoginUseCaseTest {
     fun successfulLogin() = runTest {
         val result = useCase("user@example.com", "password123")
 
-        assertIs<Result.Success<AuthToken>>(result)
-        assertEquals("test-access-token", result.data.accessToken)
+        assertIs<Result.Success<LoginResult>>(result)
+        assertEquals("test-access-token", assertIs<LoginResult.SignedIn>(result.data).token.accessToken)
         assertEquals(1, fakeRepo.loginCallCount)
         assertEquals("user@example.com", fakeRepo.lastLoginEmail)
     }
@@ -77,10 +77,10 @@ class LoginUseCaseTest {
 
         // First two should succeed
         val r1 = limitedUseCase("user@example.com", "pass1")
-        assertIs<Result.Success<AuthToken>>(r1)
+        assertIs<Result.Success<LoginResult>>(r1)
 
         val r2 = limitedUseCase("user@example.com", "pass2")
-        assertIs<Result.Success<AuthToken>>(r2)
+        assertIs<Result.Success<LoginResult>>(r2)
 
         // Third should be rate limited
         val r3 = limitedUseCase("user@example.com", "pass3")

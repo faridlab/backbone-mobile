@@ -3,7 +3,7 @@ package id.startapp.application.usecases.auth
 import id.startapp.application.security.RateLimiter
 import id.startapp.application.utils.formatDuration
 import id.startapp.application.validators.FieldValidators
-import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.types.Result
 import id.startapp.domain.types.NetworkError
@@ -25,12 +25,12 @@ class LoginUseCase(
      *
      * @param email User's email address
      * @param password User's password
-     * @return Result containing AuthToken on success
+     * @return Result containing the session, or the second step the account asks for
      */
     suspend operator fun invoke(
         email: String,
         password: String
-    ): Result<AuthToken> {
+    ): Result<LoginResult> {
         // Check rate limit first
         if (!rateLimiter.allowRequest()) {
             val retryAfterMs = rateLimiter.getRetryAfterMs()

@@ -131,6 +131,7 @@ val repositoryModule = module {
         AuthRepositoryImpl(
             authApiClient = get<AuthApi>(),
             tokenStorage = get(),
+            tokenRefreshProvider = get(),
             profileCache = get(),
             clearLocalUserData = { get<LocalUserData>().clear() },
         )

@@ -1,0 +1,148 @@
+package id.startapp.infrastructure.network.api
+
+import id.startapp.domain.auth.entity.LoginResult
+import id.startapp.domain.types.NetworkError
+import id.startapp.domain.types.Result
+import id.startapp.infrastructure.network.HttpClientFactory
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/**
+ * Holds [AuthApiClient] to the requests and answers of the backend's public auth routes.
+ */
+class AuthApiClientTest {
+
+    private var sentBody = ""
+    private var sentContentType: ContentType? = null
+
+    private fun clientAnswering(body: String, status: HttpStatusCode = HttpStatusCode.OK): AuthApiClient {
+        val engine = MockEngine { request ->
+            sentBody = request.body.toByteArray().decodeToString()
+            sentContentType = request.body.contentType?.withoutParameters()
+            respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        return AuthApiClient(HttpClientFactory.create(engine = engine, log = {}))
+    }
+
+    private fun sentJson(): JsonObject {
+        assertEquals(ContentType.Application.Json, sentContentType)
+        return Json.parseToJsonElement(sentBody).jsonObject
+    }
+
+    private fun JsonObject.text(key: String): String? = get(key)?.jsonPrimitive?.content
+
+    @Test
+    fun `login sends the credentials as JSON and reads the tokens`() = runTest {
+        val client = clientAnswering("""{"access_token":"a","refresh_token":"r","expires_in":900}""")
+
+        val result = client.login("me@example.com", "secret")
+
+        assertEquals("me@example.com", sentJson().text("email"))
+        assertEquals("secret", sentJson().text("password"))
+        assertIs<Result.Success<LoginResult>>(result)
+        val token = assertIs<LoginResult.SignedIn>(result.data).token
+        assertEquals("a", token.accessToken)
+        assertEquals("r", token.refreshToken)
+        assertEquals(900, token.expiresIn)
+    }
+
+    @Test
+    fun `login reports that a second factor is needed`() = runTest {
+        val client = clientAnswering(
+            """{"mfa_required":true,"mfa_token":"m","expires_in":300,"methods":["totp","backup_code"]}"""
+        )
+
+        val result = client.login("me@example.com", "secret")
+
+        assertIs<Result.Success<LoginResult>>(result)
+        assertEquals(LoginResult.TwoFactorRequired(mfaToken = "m", expiresIn = 300), result.data)
+    }
+
+    @Test
+    fun `login fails when the answer holds neither tokens nor a second step`() = runTest {
+        assertIs<Result.Error>(clientAnswering("""{"expires_in":900}""").login("me@example.com", "secret"))
+    }
+
+    @Test
+    fun `refresh sends the refresh token as JSON`() = runTest {
+        val client = clientAnswering("""{"access_token":"a2","refresh_token":"r2","expires_in":900}""")
+
+        val result = client.refreshToken("r1")
+
+        assertEquals("r1", sentJson().text("refresh_token"))
+        assertEquals("a2", result.getOrThrow().accessToken)
+    }
+
+    @Test
+    fun `refresh reports a refused token as unauthorized for both statuses the backend may use`() = runTest {
+        for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized)) {
+            val result = clientAnswering("""{"error":"Invalid or expired refresh token"}""", status).refreshToken("r1")
+
+            assertIs<NetworkError.Unauthorized>(assertIs<Result.Error>(result).error)
+        }
+    }
+
+    @Test
+    fun `logout sends the refresh token the backend must revoke`() = runTest {
+        val result = clientAnswering("""{"message":"Logged out"}""").logout("r1")
+
+        assertTrue(result.isSuccess)
+        assertEquals("r1", sentJson().text("refresh_token"))
+    }
+
+    @Test
+    fun `register accepts the flat message answer`() = runTest {
+        val client = clientAnswering("""{"message":"Check your inbox"}""", HttpStatusCode.Accepted)
+
+        val result = client.register("me@example.com", "secret", "secret")
+
+        assertEquals("Check your inbox", result.getOrThrow().message)
+    }
+
+    @Test
+    fun `register passes on the reason of a refusal`() = runTest {
+        val client = clientAnswering("""{"error":"Password is too weak"}""", HttpStatusCode.BadRequest)
+
+        val result = client.register("me@example.com", "secret", "secret")
+
+        val error = assertIs<NetworkError.ValidationError>(assertIs<Result.Error>(result).error)
+        assertEquals("Password is too weak", error.firstFieldError)
+    }
+
+    @Test
+    fun `verifyEmail sends the code under the name the backend reads`() = runTest {
+        val result = clientAnswering("""{"message":"Email verified"}""").verifyEmail("me@example.com", "123456")
+
+        assertEquals("123456", sentJson().text("code"))
+        assertTrue(result.getOrThrow().emailVerified)
+    }
+
+    @Test
+    fun `requestPasswordReset accepts the flat message answer`() = runTest {
+        assertTrue(clientAnswering("""{"message":"Sent"}""").requestPasswordReset("me@example.com").isSuccess)
+    }
+
+    @Test
+    fun `resetPassword names the address the code was mailed to`() = runTest {
+        val result = clientAnswering("""{"message":"Password has been reset"}""")
+            .resetPassword("me@example.com", "123456", "new-secret", "new-secret")
+
+        assertTrue(result.isSuccess)
+        assertEquals("me@example.com", sentJson().text("email"))
+        assertEquals("123456", sentJson().text("token"))
+    }
+}

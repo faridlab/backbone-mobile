@@ -1,6 +1,7 @@
 package id.startapp.infrastructure.network.api
 
 import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -17,7 +18,7 @@ import id.startapp.domain.types.Result
  */
 interface AuthApi {
 
-    suspend fun login(email: String, password: String): Result<AuthToken>
+    suspend fun login(email: String, password: String): Result<LoginResult>
 
     suspend fun register(
         email: String,
@@ -36,13 +37,12 @@ interface AuthApi {
 
     suspend fun getCurrentUser(): Result<User>
 
-    suspend fun getUserProvider(): Result<UserProviderResponse?>
-
-    suspend fun logout(): Result<Unit>
+    suspend fun logout(refreshToken: String): Result<Unit>
 
     suspend fun requestPasswordReset(email: String): Result<Unit>
 
     suspend fun resetPassword(
+        email: String,
         token: String,
         newPassword: String,
         confirmPassword: String

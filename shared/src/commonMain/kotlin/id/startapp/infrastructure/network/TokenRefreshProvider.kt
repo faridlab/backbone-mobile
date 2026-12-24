@@ -11,5 +11,11 @@ import id.startapp.domain.types.Result
  * tokens on 401 responses without knowing about AuthRepository.
  */
 interface TokenRefreshProvider {
-    suspend fun refreshToken(): Result<AuthToken>
+    /**
+     * Get a token to use instead of [failedAccessToken], which the server refused.
+     *
+     * An error leaves the stored session as it was, unless the refresh endpoint itself refused the
+     * refresh token: only then is the session over and the stored token gone.
+     */
+    suspend fun refreshToken(failedAccessToken: String?): Result<AuthToken>
 }

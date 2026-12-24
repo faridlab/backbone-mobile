@@ -32,7 +32,7 @@ Your business module adds its own module and passes it via `initKoin { modules(c
 [`HttpClientFactory`](../shared/src/commonMain/kotlin/id/startapp/infrastructure/network/HttpClientFactory.kt) creates Ktor clients. Two variants:
 
 - **Unauthenticated** (`get(named("unauthenticated"))`) — used only by the refresh-token flow to avoid recursion.
-- **Authenticated** (`get(named("authenticated"))`) — installs a token interceptor that attaches `Authorization: Bearer …`, retries once on 401 by invoking `TokenRefreshProvider`, and broadcasts session-invalid events via `AppEventBus`.
+- **Authenticated** (`get(named("authenticated"))`) — installs a token interceptor that attaches `Authorization: Bearer …`, retries once on 401 by invoking `TokenRefreshProvider`, and broadcasts `SessionExpired` via `AppEventBus` once the refresh endpoint refuses the session (400 or 401). Offline or a 5xx during the refresh keeps the session. Debug logs redact the `Authorization` header and leave out `/auth/*` requests.
 
 `BuildConfig.API_BASE_URL` is the base URL. Override per-environment via `local.properties` (see [GETTING_STARTED.md](GETTING_STARTED.md)).
 

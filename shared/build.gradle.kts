@@ -99,6 +99,7 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.kotest.assertions)
                 implementation(libs.turbine)
+                implementation(libs.ktor.client.mock)
                 // Note: mockk is JVM-only, use it in androidUnitTest only
             }
         }

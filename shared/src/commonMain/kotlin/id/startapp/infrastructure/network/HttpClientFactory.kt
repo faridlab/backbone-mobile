@@ -8,6 +8,8 @@ import id.startapp.infrastructure.events.AppEventBus
 import id.startapp.infrastructure.storage.TokenStorage
 import kotlin.coroutines.cancellation.CancellationException
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
@@ -16,7 +18,9 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.plugin
+import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -31,6 +35,8 @@ object HttpClientFactory {
      *
      * @param tokenStorage Optional token storage for authenticated requests
      * @param tokenRefreshProvider Optional provider for transparent 401 token refresh
+     * @param engine HTTP engine; the platform's own when null
+     * @param log Where debug builds write the HTTP log
      * @return Configured HttpClient
      */
     /** Device identity for multi-device sync headers. Atomically set via [setDeviceIdentity]. */
@@ -49,8 +55,10 @@ object HttpClientFactory {
         tokenStorage: TokenStorage? = null,
         tokenRefreshProvider: TokenRefreshProvider? = null,
         appEventBus: AppEventBus? = null,
+        engine: HttpClientEngine? = null,
+        log: (String) -> Unit = ::println,
     ): HttpClient {
-        return createBaseClient().also { client ->
+        return createBaseClient(engine, log).also { client ->
             if (tokenStorage != null) {
                 installAuthInterceptor(client, tokenStorage, tokenRefreshProvider, appEventBus)
             }
@@ -77,13 +85,17 @@ object HttpClientFactory {
     /**
      * Create a base HttpClient with common plugins (JSON, timeouts, logging).
      */
-    private fun createBaseClient(): HttpClient {
-        return HttpClient {
+    private fun createBaseClient(
+        engine: HttpClientEngine? = null,
+        log: (String) -> Unit = ::println,
+    ): HttpClient {
+        val config: HttpClientConfig<*>.() -> Unit = {
             installJsonSerialization()
             installTimeouts()
-            installLogging()
+            installLogging(log)
             installResponseValidation()
         }
+        return if (engine != null) HttpClient(engine, config) else HttpClient(config)
     }
 
     /**
@@ -121,7 +133,7 @@ object HttpClientFactory {
      * Debug builds: Full logging (ALL)
      * Release builds: No logging (NONE) for security
      */
-    private fun io.ktor.client.HttpClientConfig<*>.installLogging() {
+    private fun io.ktor.client.HttpClientConfig<*>.installLogging(log: (String) -> Unit) {
         install(Logging) {
             level = if (BuildConfig.IS_DEBUG) {
                 LogLevel.ALL
@@ -133,7 +145,7 @@ object HttpClientFactory {
             // placeholder — so uploads still appear in the log (you can see the
             // endpoint + response) without dumping tens of KB of raw bytes.
             logger = object : Logger {
-                override fun log(message: String) = println(stripBinaryBody(message))
+                override fun log(message: String) = log(stripBinaryBody(message))
             }
         }
     }
@@ -170,6 +182,13 @@ object HttpClientFactory {
     private fun io.ktor.client.HttpClientConfig<*>.installResponseValidation() {
         HttpResponseValidator {
             validateResponse { response ->
+                val refusesRefreshToken = response.request.url.toString() == ApiConfig.Auth.REFRESH &&
+                    response.status in setOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized)
+                if (refusesRefreshToken) {
+                    // The backend answers 400 to a dead refresh token. Read as a plain validation
+                    // error it would look like any other bad request, not like the end of the session.
+                    throw NetworkError.Unauthorized()
+                }
                 if (!response.status.isSuccess()) {
                     throw handleApiError(response)
                 }
@@ -183,7 +202,9 @@ object HttpClientFactory {
      * Uses HttpSend plugin to:
      * 1. Read the Bearer token from TokenStorage before EVERY request
      * 2. On 401: attempt token refresh (if provider available), then retry once
-     * 3. Clear stored tokens if refresh fails or no provider
+     * 3. Announce the end of the session once the refresh endpoint refused it
+     *
+     * Requests that need no session (login, register, …) pass through without a token.
      */
     private fun installAuthInterceptor(
         client: HttpClient,
@@ -192,7 +213,8 @@ object HttpClientFactory {
         appEventBus: AppEventBus? = null,
     ) {
         client.plugin(HttpSend).intercept { request ->
-            val token = tokenStorage.getAccessToken()
+            val isPublic = ApiConfig.Auth.isPublic(request.url.buildString())
+            val token = if (isPublic) null else tokenStorage.getAccessToken()
             if (token != null && !request.headers.contains(HttpHeaders.Authorization)) {
                 request.headers.append(HttpHeaders.Authorization, "Bearer $token")
             }
@@ -209,11 +231,11 @@ object HttpClientFactory {
 
             val call = execute(request)
 
-            if (call.response.status.value != 401) return@intercept call
+            if (isPublic || call.response.status.value != 401) return@intercept call
 
             // 401 — attempt refresh if provider available
             if (tokenRefreshProvider != null) {
-                when (tokenRefreshProvider.refreshToken()) {
+                when (tokenRefreshProvider.refreshToken(failedAccessToken = token)) {
                     is Result.Success -> {
                         // Retry with new token
                         request.headers.remove(HttpHeaders.Authorization)
@@ -223,8 +245,11 @@ object HttpClientFactory {
                         return@intercept execute(request)
                     }
                     is Result.Error -> {
-                        try { tokenStorage.clearToken() } catch (e: Exception) { if (e is CancellationException) throw e }
-                        appEventBus?.tryEmit(AppEvent.SessionExpired)
+                        // The provider removes the token only when the session is really over; after
+                        // a refresh that merely failed, the next request simply tries again.
+                        if (token != null && tokenStorage.getAccessToken() == null) {
+                            appEventBus?.tryEmit(AppEvent.SessionExpired)
+                        }
                     }
                 }
             } else {

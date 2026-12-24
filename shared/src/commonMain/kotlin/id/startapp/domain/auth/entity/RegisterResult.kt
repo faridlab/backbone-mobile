@@ -1,14 +1,12 @@
 package id.startapp.domain.auth.entity
 
 /**
- * Domain model for registration result.
+ * Domain model for an accepted registration.
  *
- * Backend does not return tokens on registration —
- * user must verify their email first before they can log in.
+ * The backend answers the same for a new address and for one that already has an account, so
+ * that nobody can find out who is registered. The result therefore carries only its [message].
  */
 data class RegisterResult(
-    val userId: String?,
     val email: String,
-    val verificationRequired: Boolean,
-    val verificationEmailSent: Boolean
+    val message: String
 )

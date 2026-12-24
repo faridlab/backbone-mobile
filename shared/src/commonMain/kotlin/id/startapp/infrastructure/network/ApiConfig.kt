@@ -37,6 +37,16 @@ object ApiConfig {
         val RESET_PASSWORD: String get() = "$baseUrl/auth/reset-password"
         val VERIFY_EMAIL: String get() = "$baseUrl/auth/verify-email"
         val RESEND_VERIFICATION: String get() = "$baseUrl/auth/resend-verification"
-        val USER_PROVIDER: String get() = "$baseUrl/auth/user/provider"
+
+        /**
+         * Whether [url] is an auth endpoint, whose bodies carry passwords, codes or tokens.
+         */
+        fun isAuthUrl(url: String): Boolean = url.startsWith("$baseUrl/auth/")
+
+        /**
+         * Whether [url] is an auth endpoint that is called without a session. Its 401 means "these
+         * credentials were refused", not "the access token expired".
+         */
+        fun isPublic(url: String): Boolean = isAuthUrl(url) && url != ME
     }
 }
