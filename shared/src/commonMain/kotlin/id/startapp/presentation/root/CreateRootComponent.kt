@@ -67,7 +67,7 @@ private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
                 logout = koin.get(),
                 pendingChanges = {
                     syncState.refreshCounts()
-                    syncState.state.value.pendingCount
+                    syncState.state.value.unsavedCount
                 },
             )
         },
