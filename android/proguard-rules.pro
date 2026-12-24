@@ -1,5 +1,12 @@
 # Backbone MobileApp ProGuard Rules
 
+# The shared module looks this class up by name at run time to read the API address and the
+# debug flag. If it is renamed or its fields are inlined away, the lookup fails without an
+# error and a release build talks to the placeholder address with debug behaviour switched on.
+-keep class id.startapp.BuildConfig {
+    public static final <fields>;
+}
+
 # Kotlin
 -keep class kotlin.reflect.** { *; }
 -keep class kotlin.** { *; }
