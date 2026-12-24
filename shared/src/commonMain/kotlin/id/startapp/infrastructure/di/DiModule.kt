@@ -44,6 +44,7 @@ import id.startapp.infrastructure.sync.SyncEntityRegistry
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
+import id.startapp.presentation.screens.home.HomeResources
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
@@ -65,6 +66,7 @@ fun initKoin(config: KoinAppDeclaration = {}) {
             networkModule,
             repositoryModule,
             useCaseModule,
+            presentationModule,
         )
     }
 }
@@ -154,4 +156,9 @@ val useCaseModule = module {
     factoryOf(::ResendVerificationUseCase)
     factoryOf(::RequestPasswordResetUseCase)
     factoryOf(::ResetPasswordUseCase)
+}
+
+val presentationModule = module {
+    // The resources Home offers and how one is opened. An app fills this in.
+    single { HomeResources() }
 }

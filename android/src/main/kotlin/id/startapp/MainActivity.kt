@@ -4,14 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import id.startapp.presentation.ui.theme.AppTheme
+import com.arkivanov.decompose.defaultComponentContext
+import id.startapp.presentation.root.App
+import id.startapp.presentation.root.createRootComponent
 
 class MainActivity : ComponentActivity() {
 
@@ -19,23 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        setContent {
-            AppTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Backbone",
-                            style = MaterialTheme.typography.headlineLarge,
-                        )
-                    }
-                }
-            }
-        }
+        val root = createRootComponent(defaultComponentContext())
+        setContent { App(root) }
     }
 }
