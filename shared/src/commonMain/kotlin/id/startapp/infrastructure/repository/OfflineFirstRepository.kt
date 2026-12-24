@@ -211,8 +211,8 @@ abstract class OfflineFirstRepository<T>(
      *      since `max(metadata.updated_at)` in cache. Merge into the existing
      *      snapshot. Compose deduplicates the emission if nothing changed.
      *  - Cache present + no delta override → return cached as-is, no
-     *      network call. Staleness is bounded by [ttl] and by explicit
-     *      pull-to-refresh / post-mutation `invalidateLists()`.
+     *      network call, while it is younger than [ttl]. Once expired, do a
+     *      full fetch and return the cache only if that fetch fails.
      *  - Empty cache → must full-fetch; the screen has nothing else to show.
      *
      * Critical: this method does NOT fall back to `fetchListAndCache` on every
@@ -289,8 +289,13 @@ abstract class OfflineFirstRepository<T>(
         }
 
         // No delta override available for this repo (or no timestamps in
-        // cache): return cached as-is. Avoid the full-page re-fetch that
-        // would cause flicker on every screen open.
+        // cache), so nothing but the TTL says how old the data may be. Within it,
+        // return cached as-is: a full-page re-fetch would cause flicker on every
+        // screen open. After it, the server has to be asked; fetchListAndCache
+        // falls back to the cached list when that fails.
+        if (cacheDao.getIfValid(cacheKey) == null) {
+            return fetchListAndCache(cacheKey, page, limit, sortBy, sortDesc)
+        }
         return try {
             Result.Success(deserializeList(cached))
         } catch (_: Exception) {
