@@ -1,5 +1,6 @@
 package id.startapp.presentation.util
 
+import id.startapp.core.error.toAppError
 import id.startapp.domain.types.NetworkError
 
 /**
@@ -13,4 +14,11 @@ fun NetworkError.userMessage(): String = when (this) {
         errors["message"] ?: errors["general"] ?: firstFieldError ?: message
     }
     else -> message ?: "Terjadi kesalahan"
+}
+
+/** The text to show a person for this error. */
+fun NetworkError.sentence(): String = when (this) {
+    is NetworkError.ValidationError, is NetworkError.TooManyRequests -> userMessage()
+    is NetworkError.ConflictError -> "This record was changed or already exists."
+    else -> toAppError().displayMessage
 }

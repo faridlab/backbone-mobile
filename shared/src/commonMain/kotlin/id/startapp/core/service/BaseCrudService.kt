@@ -12,7 +12,7 @@ import id.startapp.infrastructure.pagination.PaginatedApiResponse
 
 // Wires together use cases, mapper, and validator into a single service layer
 abstract class BaseCrudService<E, DTO, FormData>(
-    protected val useCases: CrudUseCases<E>,
+    val useCases: CrudUseCases<E>,
     protected val mapper: BaseEntityMapper<E, DTO, FormData>,
     protected val validator: BaseEntityValidator<FormData>,
 ) {
