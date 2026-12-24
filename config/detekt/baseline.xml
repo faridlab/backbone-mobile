@@ -75,7 +75,7 @@
     <ID>LongMethod:StatCard.kt$@Composable private fun StatCardContent( value: String, label: String, icon: ImageVector?, iconTint: Color, iconColor: Color, trend: String?, trendColor: Color? )</ID>
     <ID>LongMethod:SyncEngine.kt$SyncEngine$@OptIn(ExperimentalUuidApi::class) private fun handlePushError(entry: OutboxEntry, error: NetworkError, idMapper: LocalIdMapper)</ID>
     <ID>LongMethod:SyncEngine.kt$SyncEngine$@OptIn(ExperimentalUuidApi::class) private suspend fun pushOutbox(idMapper: LocalIdMapper): PushPhaseResult</ID>
-    <ID>LongMethod:SyncEngine.kt$SyncEngine$@OptIn(ExperimentalUuidApi::class) suspend fun performFullSync(triggerType: String = "auto"): SyncResult</ID>
+    <ID>LongMethod:SyncEngine.kt$SyncEngine$@OptIn(ExperimentalUuidApi::class) private suspend fun runCycle(triggerType: String): SyncResult</ID>
     <ID>LongMethod:TagsTextField.kt$@Composable fun TagsTextField( tags: List&lt;String&gt;, onTagsChange: (List&lt;String&gt;) -&gt; Unit, modifier: Modifier = Modifier, externalLabel: String? = "Tags", placeholder: String? = "Add tag and press Enter", enabled: Boolean = true, allowedTags: List&lt;String&gt;? = null, maxTags: Int = 0, tagColor: Color = BackboneBlue )</ID>
     <ID>LongMethod:TimeTextField.kt$@Composable fun TimeTextField( value: String, onValueChange: (String) -&gt; Unit, modifier: Modifier = Modifier, externalLabel: String? = null, externalLabelRequired: Boolean = true, placeholder: String? = "HH:MM", enabled: Boolean = true, readOnly: Boolean = false, allowEmpty: Boolean = false, onError: ((String) -&gt; Unit)? = null, error: String? = null )</ID>
     <ID>LongMethod:ToggleSelector.kt$@Composable fun ToggleSelector( options: List&lt;ToggleOption&gt;, selectedIndex: Int, onSelectionChanged: (Int) -&gt; Unit, modifier: Modifier = Modifier, accentColor: Color = BackboneBlue )</ID>
@@ -160,17 +160,14 @@
     <ID>SwallowedException:BluetoothPrinterManager.android.kt$BluetoothPrinterManager$e: IllegalArgumentException</ID>
     <ID>SwallowedException:BluetoothPrinterManager.android.kt$BluetoothPrinterManager$e: SecurityException</ID>
     <ID>SwallowedException:BuildConfig.android.kt$BuildConfig$e: Exception</ID>
-    <ID>SwallowedException:CertificatePinning.android.kt$e: Exception</ID>
     <ID>SwallowedException:JSONTextField.kt$e: Exception</ID>
     <ID>SwallowedException:ShareHelper.android.kt$ShareHelper$e: Exception</ID>
     <ID>SwallowedException:TextFieldValidation.kt$NumberValidation$e: Exception</ID>
     <ID>SwallowedException:TextFieldValidation.kt$PriceValidation$e: Exception</ID>
     <ID>SwallowedException:TextFieldValidation.kt$WeightValidation$e: Exception</ID>
     <ID>SwallowedException:handleApiError.kt$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:AuthApiClient.kt$AuthApiClient$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AuthRepositoryImpl.kt$AuthRepositoryImpl$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BuildConfig.android.kt$BuildConfig$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:CertificatePinning.android.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CommonResult.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CrashReporter.android.kt$CrashReporter$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CryptoProvider.kt$CacheEncryptor$e: Exception</ID>
@@ -188,15 +185,13 @@
     <ID>TooGenericExceptionCaught:TodoRepositoryImpl.kt$TodoRepositoryImpl$e: Exception</ID>
     <ID>TooGenericExceptionCaught:TransactionManager.kt$TransactionManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:handleApiError.kt$e: Exception</ID>
-    <ID>TooManyFunctions:AuthApi.kt$AuthApi</ID>
     <ID>TooManyFunctions:AuthRepository.kt$AuthRepository</ID>
     <ID>TooManyFunctions:AuthRepositoryImpl.kt$AuthRepositoryImpl : AuthRepository</ID>
     <ID>TooManyFunctions:EscPosBuilder.kt$EscPosBuilder</ID>
     <ID>TooManyFunctions:HttpClientFactory.kt$HttpClientFactory</ID>
-    <ID>TooManyFunctions:IOSModule.kt$IOSSecureStorage : SecureStorage</ID>
     <ID>TooManyFunctions:KeyValueStorage.kt$KeyValueStorage</ID>
     <ID>TooManyFunctions:MediaCacheManager.kt$MediaCacheManager</ID>
-    <ID>TooManyFunctions:OfflineFirstRepository.kt$OfflineFirstRepository&lt;T&gt;</ID>
+    <ID>TooManyFunctions:OfflineFirstRepository.kt$OfflineFirstRepository&lt;T&gt; : CrudRepository</ID>
     <ID>TooManyFunctions:OutboxDao.kt$OutboxDao</ID>
     <ID>TooManyFunctions:OutboxManager.kt$OutboxManager</ID>
     <ID>TooManyFunctions:SecureStorage.kt$SecureStorage</ID>
@@ -206,13 +201,7 @@
     <ID>UnusedImports:AndroidModule.kt$import app.cash.sqldelight.driver.android.AndroidSqliteDriver</ID>
     <ID>UnusedImports:AndroidModule.kt$import id.startapp.AppDatabase</ID>
     <ID>UnusedImports:AndroidModule.kt$import org.koin.core.module.Module</ID>
-    <ID>UnusedImports:BiometricAuthManager.ios.kt$import platform.Foundation.NSError</ID>
-    <ID>UnusedImports:CryptoProvider.ios.kt$import platform.Foundation.NSData</ID>
-    <ID>UnusedImports:CryptoProvider.ios.kt$import platform.Foundation.create</ID>
-    <ID>UnusedImports:CryptoProvider.ios.kt$import platform.darwin.UInt64Var</ID>
-    <ID>UnusedImports:HttpClientFactory.kt$import id.startapp.domain.types.NetworkError</ID>
     <ID>UnusedImports:OutboxManager.kt$import kotlinx.datetime.Clock</ID>
-    <ID>UnusedImports:RequestSigner.kt$import kotlinx.datetime.Instant</ID>
     <ID>UnusedImports:RetryHandler.kt$import kotlin.math.max</ID>
     <ID>UnusedImports:RetryHandler.kt$import kotlinx.datetime.Clock</ID>
     <ID>UnusedImports:SyncEntityRegistry.kt$import id.startapp.infrastructure.pagination.PaginatedApiResponse</ID>
