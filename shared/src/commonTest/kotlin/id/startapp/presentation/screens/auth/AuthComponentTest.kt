@@ -10,6 +10,8 @@ import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.FakeAuthRepository
 import id.startapp.application.usecases.auth.useCases
 import id.startapp.application.usecases.auth.LoginUseCase
+import id.startapp.domain.auth.entity.LoginResult
+import id.startapp.domain.types.Result
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.shell.AuthOptions
@@ -46,8 +48,8 @@ class AuthComponentTest {
                         Dispatchers.Unconfined,
                     )
                 },
-                formViewModel = { form, email ->
-                    AuthFormViewModel(form, email, repository.useCases(), Dispatchers.Unconfined)
+                formViewModel = { form, email, codeSent ->
+                    AuthFormViewModel(form, email, repository.useCases(), codeSent, Dispatchers.Unconfined)
                 },
             ),
             onSignedIn = {},
@@ -112,10 +114,46 @@ class AuthComponentTest {
         auth.form.viewModel.send()
         assertEquals(AuthForm.VerifyEmail, auth.form.viewModel.form)
         assertEquals("me@example.com", auth.form.viewModel.currentState.email)
+        // The sign-up emailed a code, so another has to wait.
+        assertTrue(auth.form.viewModel.currentState.resendWait > 0)
 
         auth.form.viewModel.send()
         assertEquals(Phrase("auth.email_verified"), auth.login.viewModel.currentState.notice)
         assertEquals(1, auth.stack.value.items.size)
+    }
+
+    private fun AuthComponent.signInUnverified() {
+        repository.loginResult = Result.Success(LoginResult.EmailNotVerified)
+        login.viewModel.onIntent(LoginIntent.EmailChanged(" me@example.com "))
+        login.viewModel.onIntent(LoginIntent.PasswordChanged("abcdefg1"))
+        login.viewModel.onIntent(LoginIntent.Submit)
+    }
+
+    @Test
+    fun `signing in with an unverified email leads to verification also without sign-up`() {
+        val auth = component(AuthOptions(register = false))
+
+        auth.signInUnverified()
+        assertEquals(AuthForm.VerifyEmail, auth.form.viewModel.form)
+        assertEquals("me@example.com", auth.form.viewModel.currentState.email)
+        assertEquals("auth.verify.intro_sign_in", auth.form.intro)
+        assertEquals(0, auth.form.viewModel.currentState.resendWait)
+
+        auth.form.viewModel.send()
+        assertEquals(Phrase("auth.email_verified"), auth.login.viewModel.currentState.notice)
+        assertEquals("", auth.login.viewModel.currentState.password)
+    }
+
+    @Test
+    fun `going back from verification stays on Login until the next sign-in`() {
+        val auth = component(all)
+        auth.signInUnverified()
+
+        auth.form.back()
+        assertFalse(auth.login.viewModel.currentState.needsVerification)
+
+        auth.signInUnverified()
+        assertEquals(AuthForm.VerifyEmail, auth.form.viewModel.form)
     }
 
     @Test

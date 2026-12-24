@@ -43,9 +43,12 @@ no link and is not opened again from saved state.
 
 Switch `register` on only where the backend's sign-up policy allows registration; it refuses every
 registration until somebody sets that policy. `termsUrl` adds a link to the terms on the sign-up
-screen. The backend has no route to send a verification code again, and it answers an unverified
-address at sign-in like a wrong password, so Login offers "Enter a verification code" whenever
-sign-up is on.
+screen. Login then also offers "Enter a verification code".
+
+Signing in to an account whose email is not verified opens the verification screen, also where
+`register` is off. That screen can send a new code, once every two minutes. Both need a
+backbone-sapiens newer than 0.21.1: older ones have no route to send a code again and answer an
+unverified email like a wrong password.
 
 An account with two-factor sign-in is asked for a code after the password. One that a policy will
 not sign in without two-factor sets it up right there: the key to add to an authenticator app, a

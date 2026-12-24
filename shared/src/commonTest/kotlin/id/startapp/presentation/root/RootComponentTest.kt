@@ -274,4 +274,4 @@ class RootComponentTest {
 }
 
 private fun authDependenciesOf(loginViewModel: (message: String?) -> LoginViewModel) =
-    AuthDependencies(AuthOptions(), loginViewModel) { _, _ -> error("No test here opens a form") }
+    AuthDependencies(AuthOptions(), loginViewModel) { _, _, _ -> error("No test here opens a form") }

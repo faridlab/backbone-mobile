@@ -7,7 +7,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import id.startapp.presentation.ui.components.button.LinkButton
@@ -16,9 +20,10 @@ import id.startapp.presentation.ui.components.input.AppTextField
 import id.startapp.presentation.ui.components.input.PasswordField
 import id.startapp.presentation.ui.components.input.PasswordRequirements
 import id.startapp.presentation.words.LocalWords
+import id.startapp.presentation.words.durationPhrase
 
 @Composable
-fun AuthFormScreen(viewModel: AuthFormViewModel, back: () -> Unit, termsUrl: String?) {
+fun AuthFormScreen(viewModel: AuthFormViewModel, back: () -> Unit, intro: String?, termsUrl: String?) {
     val state by viewModel.state.collectAsState()
     val onIntent = viewModel::onIntent
     val words = LocalWords.current
@@ -32,7 +37,15 @@ fun AuthFormScreen(viewModel: AuthFormViewModel, back: () -> Unit, termsUrl: Str
 
     AuthPage(title = words("$prefix.title"), message = state.message) {
         if (form != AuthForm.Register) {
-            Text(text = words("$prefix.intro"), style = MaterialTheme.typography.bodyMedium)
+            Text(text = words(intro ?: "$prefix.intro"), style = MaterialTheme.typography.bodyMedium)
+        }
+        state.notice?.let {
+            Text(
+                text = words(it),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         EmailInput(form, state, onIntent)
         if (form == AuthForm.VerifyEmail || form == AuthForm.ResetPassword) CodeInput(form, state, onIntent)
@@ -41,9 +54,27 @@ fun AuthFormScreen(viewModel: AuthFormViewModel, back: () -> Unit, termsUrl: Str
         PrimaryButtonFullWidth(
             text = words(if (state.isSubmitting) "auth.sending" else "$prefix.submit"),
             onClick = { onIntent(AuthFormIntent.Submit) },
-            enabled = !state.isSubmitting,
+            enabled = !state.isBusy,
         )
-        LinkButton(text = words("login.back"), onClick = back, enabled = !state.isSubmitting)
+        if (form == AuthForm.VerifyEmail) ResendCode(state, onIntent)
+        LinkButton(text = words("login.back"), onClick = back, enabled = !state.isBusy)
+    }
+}
+
+@Composable
+private fun ResendCode(state: AuthFormState, onIntent: (AuthFormIntent) -> Unit) {
+    val words = LocalWords.current
+    if (state.resendWait > 0) {
+        Text(
+            text = words("auth.verify.resend_wait", mapOf("duration" to durationPhrase(state.shownWait))),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    } else {
+        LinkButton(
+            text = words(if (state.isResending) "auth.sending" else "auth.verify.resend"),
+            onClick = { onIntent(AuthFormIntent.ResendCode) },
+            enabled = !state.isBusy,
+        )
     }
 }
 
@@ -59,7 +90,7 @@ private fun EmailInput(form: AuthForm, state: AuthFormState, onIntent: (AuthForm
         onValueChange = { onIntent(AuthFormIntent.EmailChanged(it)) },
         externalLabel = words("login.email"),
         error = state.emailError?.let { words(it) },
-        enabled = !state.isSubmitting,
+        enabled = !state.isBusy,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Email,
             imeAction = if (form == AuthForm.ForgotPassword) ImeAction.Done else ImeAction.Next,
@@ -77,7 +108,7 @@ private fun CodeInput(form: AuthForm, state: AuthFormState, onIntent: (AuthFormI
         onValueChange = { onIntent(AuthFormIntent.CodeChanged(it)) },
         externalLabel = words("auth.code"),
         error = state.codeError?.let { words(it) },
-        enabled = !state.isSubmitting,
+        enabled = !state.isBusy,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Number,
             imeAction = if (form == AuthForm.ResetPassword) ImeAction.Next else ImeAction.Done,
@@ -94,7 +125,7 @@ private fun PasswordInputs(form: AuthForm, state: AuthFormState, onIntent: (Auth
         onValueChange = { onIntent(AuthFormIntent.PasswordChanged(it)) },
         externalLabel = words(if (form == AuthForm.Register) "login.password" else "auth.new_password"),
         error = state.passwordError?.let { words(it) },
-        enabled = !state.isSubmitting,
+        enabled = !state.isBusy,
         imeAction = ImeAction.Next,
     )
     PasswordRequirements(state.password)
@@ -103,7 +134,7 @@ private fun PasswordInputs(form: AuthForm, state: AuthFormState, onIntent: (Auth
         onValueChange = { onIntent(AuthFormIntent.ConfirmationChanged(it)) },
         externalLabel = words("auth.confirm_password"),
         error = state.confirmationError?.let { words(it) },
-        enabled = !state.isSubmitting,
+        enabled = !state.isBusy,
         imeAction = ImeAction.Done,
         keyboardActions = submitOnDone(onIntent),
     )

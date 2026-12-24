@@ -9,7 +9,7 @@ fun AuthScreen(component: AuthComponent) {
     Children(stack = component.stack) { created ->
         when (val child = created.instance) {
             is AuthComponent.Child.Login -> LoginScreen(child.viewModel, child.links)
-            is AuthComponent.Child.Form -> AuthFormScreen(child.viewModel, child.back, child.termsUrl)
+            is AuthComponent.Child.Form -> AuthFormScreen(child.viewModel, child.back, child.intro, child.termsUrl)
         }
     }
 }

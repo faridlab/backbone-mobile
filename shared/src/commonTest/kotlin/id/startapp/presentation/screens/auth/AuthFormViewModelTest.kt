@@ -11,8 +11,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class AuthFormViewModelTest {
 
@@ -20,7 +25,7 @@ class AuthFormViewModelTest {
 
     // Unconfined, so every submit has finished by the time onIntent returns.
     private fun viewModel(form: AuthForm, email: String = "") =
-        AuthFormViewModel(form, email, repository.useCases(), Dispatchers.Unconfined)
+        AuthFormViewModel(form, email, repository.useCases(), context = Dispatchers.Unconfined)
 
     private fun english(text: Any?): String = when (text) {
         is Phrase -> Words.english(text)
@@ -153,5 +158,100 @@ class AuthFormViewModelTest {
         assertEquals(listOf("forgot me@example.com"), repository.formCalls)
         assertEquals("me@example.com", vm.currentState.email)
         assertNull(vm.currentState.message)
+    }
+
+    private fun AuthFormViewModel.resend() = apply { onIntent(AuthFormIntent.ResendCode) }
+
+    @Test
+    fun `a new code can be asked for and the old one is forgotten`() {
+        val vm = viewModel(AuthForm.VerifyEmail).fill(email = " me@example.com ").resend()
+
+        assertEquals(listOf("resend me@example.com"), repository.formCalls)
+        assertEquals("", vm.currentState.code)
+        assertEquals("me@example.com", vm.currentState.email)
+        assertTrue(english(vm.currentState.notice).startsWith("If this email still has to be verified"))
+        assertFalse(vm.currentState.isDone)
+        assertFalse(vm.currentState.isBusy)
+    }
+
+    @Test
+    fun `another code has to wait as long as the server makes it`() = runTest {
+        val vm = AuthFormViewModel(
+            form = AuthForm.VerifyEmail,
+            initialEmail = "me@example.com",
+            useCases = repository.useCases(),
+            codeSent = true,
+            context = StandardTestDispatcher(testScheduler),
+        )
+        runCurrent()
+        assertEquals(120, vm.currentState.resendWait)
+        vm.resend()
+        advanceTimeBy(119.seconds)
+        runCurrent()
+        assertEquals(1, vm.currentState.resendWait)
+        vm.resend()
+        runCurrent()
+        assertEquals(emptyList(), repository.formCalls)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        vm.resend()
+        runCurrent()
+        assertEquals(listOf("resend me@example.com"), repository.formCalls)
+        assertEquals(120, vm.currentState.resendWait)
+        vm.clear()
+    }
+
+    @Test
+    fun `the wait shown is never shorter than the real one`() {
+        val shown = listOf(120, 119, 61, 60, 59, 1).map { AuthFormState(resendWait = it).shownWait }
+
+        assertEquals(listOf(120L, 120L, 120L, 60L, 59L, 1L), shown)
+    }
+
+    @Test
+    fun `a code that could not be sent says why and can be asked for again`() {
+        repository.resendVerificationResult = Result.Error(NetworkError.ConnectivityError(RuntimeException()))
+
+        val vm = viewModel(AuthForm.VerifyEmail).fill().resend()
+
+        assertEquals("Please check your connection and try again.", english(vm.currentState.message))
+        assertNull(vm.currentState.notice)
+        assertEquals(0, vm.currentState.resendWait)
+        assertEquals("123456", vm.currentState.code)
+    }
+
+    @Test
+    fun `no code is asked for without a valid email`() {
+        val vm = viewModel(AuthForm.VerifyEmail).fill(email = "").resend()
+        assertEquals("Email is required", english(vm.currentState.emailError))
+
+        vm.fill(email = "nope").resend()
+        assertEquals("Invalid email format", english(vm.currentState.emailError))
+        assertEquals(emptyList(), repository.formCalls)
+    }
+
+    @Test
+    fun `nothing else is sent while a code is asked for`() {
+        repository.gate = CompletableDeferred()
+
+        viewModel(AuthForm.VerifyEmail).fill().resend().submit().resend()
+
+        assertEquals(listOf("resend me@example.com"), repository.formCalls)
+    }
+
+    @Test
+    fun `what the server says about a code is shown on the code in the person's language`() {
+        for ((said, shown) in mapOf(
+            "Invalid verification code" to "This code is not right. Use the newest one we emailed you.",
+            "Verification code has expired. Please request a new one." to "This code has expired. Ask for a new one.",
+            "Too many attempts. Please request a new verification code." to "Too many wrong tries. Ask for a new code.",
+        )) {
+            repository.verifyEmailResult = Result.Error(NetworkError.ValidationError(mapOf("general" to said)))
+            val vm = viewModel(AuthForm.VerifyEmail).fill().submit()
+
+            assertEquals(shown, english(vm.currentState.codeError))
+            assertNull(vm.currentState.message)
+        }
     }
 }

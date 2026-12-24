@@ -28,4 +28,7 @@ sealed interface LoginResult {
         // The default would print the token.
         override fun toString(): String = "TwoFactorSetupRequired"
     }
+
+    /** The password was right, but the email address is not verified yet. No session exists. */
+    data object EmailNotVerified : LoginResult
 }
