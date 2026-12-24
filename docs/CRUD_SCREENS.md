@@ -72,6 +72,38 @@ koin.get<ResourceRegistry>().registerBuckets(koin.get(), koin.get(), koin.get())
   `permission` defaults to the resource's `name`. These checks only hide buttons: the server
   decides what a user may do.
 
+## Words and languages
+
+The text of the sign-in, Home, list, detail and form screens comes from one table in
+`presentation/words/`, in English (`EnglishWords.kt`) and Indonesian (`IndonesianWords.kt`). The
+language is the person's saved choice, else the device's, else English.
+
+A product adds words, or replaces built-in ones, from its own code. Do it at startup, before the
+first screen is shown:
+
+```kotlin
+val words = KoinPlatform.getKoin().get<Words>()
+words.add(Language.English, mapOf("bucket.title" to "Buckets", "home.title" to "Start"))
+words.add(Language.Indonesian, mapOf("bucket.title" to "Wadah", "home.title" to "Mulai"))
+```
+
+- A resource's `title`, field and row labels, option labels and a line's `status` may each be a
+  key or the text itself: text that is no key is shown as it is. A row's `value` is the record's own
+  data and is only looked up with `DetailRow(..., isWord = true)`.
+- A word missing in Indonesian shows in English. A key missing in both shows as the key.
+- In a composable, `LocalWords.current("key")`; `{name}` placeholders are filled from `args`, and
+  `count` picks `key.one` or `key.other`.
+- A view model keeps a key, or a `Phrase` when there are placeholders, never translated text, so
+  that open screens follow a change of language. A server's message is kept and shown as sent.
+- `words.choose(Language.Indonesian)` changes the language at once and saves it; `choose(null)`
+  follows the device again. `words.choice` holds the saved choice. No screen offers this yet.
+- A skeleton word goes into both built-in files; `WordsTest` fails when their keys or
+  placeholders differ.
+
+Still in English: the text fields under `components/input/textfields/` other than the date field,
+components no built-in screen uses, and the checks generated validators run on the device. The
+calendar inside the date picker follows the device's language, not the chosen one.
+
 ## Saving again after a timeout
 
 After a timeout nobody knows whether the server stored the record. A create therefore carries an
