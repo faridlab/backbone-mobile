@@ -8,6 +8,10 @@ import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
 import id.startapp.application.usecases.auth.RegisterUseCase
+import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.infrastructure.events.AppEvent
+import id.startapp.infrastructure.events.AppEventBus
+import id.startapp.infrastructure.sync.LocalUserData
 import id.startapp.domain.notification.NotificationInbox
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.di.appModules
@@ -25,9 +29,11 @@ import id.startapp.presentation.shell.Access
 import id.startapp.presentation.shell.AppShell
 import id.startapp.presentation.shell.AppTab
 import id.startapp.presentation.shell.Brand
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import org.koin.core.context.startKoin
@@ -105,6 +111,40 @@ class CreateRootComponentTest {
         lifecycle.resume()
 
         assertIs<RootComponent.Child.Main>(root.stack.value.active.instance)
+        lifecycle.destroy()
+    }
+
+    @Test
+    fun `an ended guest session deletes the cached pictures and tells the product`() = runTest {
+        stopKoin()
+        val picturesCleared = CompletableDeferred<Unit>()
+        var ended = 0
+        val product = module {
+            single { AppShell(access = Access.Guest, onSessionEnded = { ended++ }) }
+            // The real one, except that clearing pictures is only counted.
+            single {
+                LocalUserData(get(), get(), get(), get(), clearImages = { picturesCleared.complete(Unit) })
+            }
+        }
+        startKoin { modules(appModules(platform, product)) }
+        val tokens = KoinPlatform.getKoin().get<TokenStorage>()
+        tokens.storeToken(AuthToken(accessToken = "access", refreshToken = "refresh", expiresIn = 3600))
+        val lifecycle = LifecycleRegistry()
+        val root = createRootComponent(DefaultComponentContext(lifecycle))
+        lifecycle.resume()
+        // Deleting runs on another thread, so the test waits for the tabs that are built after it.
+        val rebuilt = CompletableDeferred<Unit>()
+        root.stack.subscribe {
+            val shown = it.active.configuration
+            if (shown is RootComponent.Config.Main && shown.visit > 0) rebuilt.complete(Unit)
+        }
+
+        tokens.clearToken()
+        KoinPlatform.getKoin().get<AppEventBus>().emit(AppEvent.SessionExpired)
+
+        rebuilt.await()
+        assertTrue(picturesCleared.isCompleted)
+        assertEquals(1, ended)
         lifecycle.destroy()
     }
 

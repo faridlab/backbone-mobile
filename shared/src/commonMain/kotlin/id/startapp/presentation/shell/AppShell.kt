@@ -36,6 +36,9 @@ enum class Access {
  * @property access whether guests may use the app
  * @property onPendingAction does what a screen asked the session gate for. It runs on the main thread
  * and the navigator it gets is the app's
+ * @property onSessionEnded resets what the product holds in memory about the person, such as a badge's
+ * count or a store. It runs on the main thread after a sign-out or an ended session, before the tabs
+ * are built again and before anyone else can sign in
  */
 @Suppress("LongParameterList") // Everything a product sets, each with a default and passed by name.
 class AppShell(
@@ -49,6 +52,7 @@ class AppShell(
     val covers: Map<String, ScreenOpener> = emptyMap(),
     val access: Access = Access.SignInFirst,
     val onPendingAction: (PendingAction, AppNavigator) -> Unit = { _, _ -> },
+    val onSessionEnded: () -> Unit = {},
 ) {
     init {
         val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"
@@ -94,8 +98,8 @@ class Brand(
  * @property label a key of the words table, or the text itself
  * @property screen builds what the tab shows, the first time it is selected
  * @property permission what the user needs to see the tab, such as `todo:read`; null shows it to all
- * @property badge a number shown on the tab while it is above zero. A number about somebody's data has to
- * return to zero when their session ends; the skeleton cannot know what it counts
+ * @property badge a number shown on the tab while it is above zero. A number about somebody's data is
+ * set back by `AppShell.onSessionEnded`; the skeleton cannot know what it counts
  */
 class AppTab(
     val id: String,

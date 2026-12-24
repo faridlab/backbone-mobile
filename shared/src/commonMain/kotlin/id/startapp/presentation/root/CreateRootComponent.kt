@@ -57,6 +57,7 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
             isOnline = koin.get<ConnectivityMonitor>().status.map { it != ConnectivityStatus.OFFLINE },
             requestSync = BackgroundSyncManager::requestImmediateSync,
             guest = guestAccess(koin, shell),
+            onSessionEnded = shell.onSessionEnded,
         ),
     )
 }

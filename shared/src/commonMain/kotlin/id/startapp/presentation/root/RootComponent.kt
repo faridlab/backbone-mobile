@@ -45,6 +45,8 @@ class RootDependencies(
     val requestSync: () -> Unit,
     /** Set where guests may use the app; null asks for sign-in first. */
     val guest: GuestAccess? = null,
+    /** Lets the product forget the person whose session is over. */
+    val onSessionEnded: () -> Unit = {},
 )
 
 /**
@@ -119,13 +121,19 @@ class RootComponent(
         if (guest == null) {
             val shown = stack.active.configuration
             val canEnd = shown !is Config.Auth && shown != Config.Onboarding
-            if (canEnd) navigation.replaceAll(Config.Auth(SESSION_EXPIRED_MESSAGE))
+            if (canEnd) {
+                dependencies.onSessionEnded()
+                navigation.replaceAll(Config.Auth(SESSION_EXPIRED_MESSAGE))
+            }
             return
         }
         // A late announcement says nothing about a session that started after it.
         if (!session.isSignedIn.value || dependencies.isSignedIn()) return
-        session.set(false)
+        // The gate says signed out only once the data is gone, so that nobody signs in while it is
+        // still being deleted and has their own session deleted with it.
+        dependencies.onSessionEnded()
         guest.endSession()
+        session.set(false)
         rebuildMain(SESSION_EXPIRED_MESSAGE)
     }
 
@@ -136,7 +144,10 @@ class RootComponent(
         appearance.load()
         val signedIn = dependencies.isSignedIn()
         val endedUnseen = guest != null && !signedIn && guest.wasSignedIn()
-        if (endedUnseen) guest?.endSession()
+        if (endedUnseen) {
+            dependencies.onSessionEnded()
+            guest?.endSession()
+        }
         if (guest != null) {
             if (signedIn) guest.signedIn()
             session.set(signedIn)
@@ -175,6 +186,7 @@ class RootComponent(
     }
 
     private fun signedOut(problem: String?) {
+        dependencies.onSessionEnded()
         if (guest == null) {
             navigation.replaceAll(Config.Auth(problem))
             return

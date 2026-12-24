@@ -59,6 +59,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -84,6 +85,9 @@ class GuestAccessTest {
     private val storage = FakeKeyValueStorage()
     private var syncRequests = 0
     private val ran = mutableListOf<PendingAction>()
+    /** What held each time the product was told to forget the person. */
+    private val ended = mutableListOf<String>()
+    private var endState: () -> String = { "" }
     private val inbox = FakeNotificationInbox(notifications(2))
 
     private val items = listOf(
@@ -107,6 +111,7 @@ class GuestAccessTest {
         saved: SerializableContainer? = null,
         guest: Boolean = true,
         pages: List<OnboardingPage> = emptyList(),
+        clear: (suspend () -> Result<Unit>)? = null,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -158,7 +163,8 @@ class GuestAccessTest {
                     ),
                     isOnline = MutableStateFlow(true),
                     requestSync = { syncRequests++ },
-                    guest = if (guest) GuestAccess({ logout() }, storage) else null,
+                    guest = if (guest) GuestAccess(clear ?: { logout() }, storage) else null,
+                    onSessionEnded = { ended += endState() },
                 ),
                 words = Words(FakeKeyValueStorage()),
                 appearance = appearance,
@@ -240,7 +246,7 @@ class GuestAccessTest {
     }
 
     @Test
-    fun `what a guest asks for runs once after signing in, on the screen that asked`() {
+    fun `what a guest asks for runs once after signing in on the screen that asked`() {
         val host = Host()
         host.main.cover("detail", "a")
         val asked = host.screen
@@ -300,7 +306,7 @@ class GuestAccessTest {
     }
 
     @Test
-    fun `what was waiting survives the process being killed, without the typed password`() {
+    fun `what was waiting survives the process being killed without the typed password`() {
         val before = Host()
         before.main.withSession(SAVE_ITEM)
         val login = assertIs<MainComponent.CoverChild.SignIn>(before.main.covers.value.active.instance).component
@@ -334,7 +340,7 @@ class GuestAccessTest {
     }
 
     @Test
-    fun `a session that ends keeps the place, builds it anew and clears the data`() {
+    fun `a session that ends keeps the place builds it anew and clears the data`() {
         hasSession = true
         val host = Host()
         host.main.select(MainComponent.Config.Account)
@@ -409,6 +415,7 @@ class GuestAccessTest {
         val after = restore(saved)
 
         assertEquals(1, repository.logoutCallCount)
+        assertEquals(1, ended.size)
         assertEquals(DETAIL, after.cover)
         assertEquals("session.expired", after.main.notice.message.value)
     }
@@ -424,6 +431,55 @@ class GuestAccessTest {
         Host()
 
         assertEquals(2, repository.logoutCallCount)
+    }
+
+    private fun Host.watchEnd() {
+        val tabs = main
+        endState = { "signedIn=${tabs.isSignedIn.value} rebuilt=${main !== tabs}" }
+    }
+
+    @Test
+    fun `the product is told of an ended session before the tabs are built again`() {
+        hasSession = true
+        val host = Host()
+        host.watchEnd()
+
+        hasSession = false
+        events.tryEmit(AppEvent.SessionExpired)
+
+        assertEquals(listOf("signedIn=true rebuilt=false"), ended)
+    }
+
+    @Test
+    fun `the product is told of a sign-out before anyone can sign in`() {
+        hasSession = true
+        val host = Host()
+        host.main.select(MainComponent.Config.Account)
+        val account = assertIs<MainComponent.Child.Account>(host.main.stack.value.active.instance).component
+        host.watchEnd()
+
+        hasSession = false
+        account.viewModel.onIntent(AccountIntent.SignOut)
+
+        assertEquals(listOf("signedIn=true rebuilt=false"), ended)
+    }
+
+    @Test
+    fun `nobody can sign in while the ended session's data is still being deleted`() {
+        hasSession = true
+        val deleting = CompletableDeferred<Result<Unit>>()
+        val host = Host(clear = { deleting.await() })
+
+        hasSession = false
+        events.tryEmit(AppEvent.SessionExpired)
+        host.main.signIn()
+
+        assertEquals(1, ended.size)
+        assertEquals(MainComponent.Cover.None, host.cover)
+
+        deleting.complete(Result.Success(Unit))
+        host.main.signIn()
+        assertIs<MainComponent.Cover.SignIn>(host.cover)
     }
 
     @Test
