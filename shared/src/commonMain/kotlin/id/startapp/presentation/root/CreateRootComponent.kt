@@ -4,10 +4,14 @@ import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.ComponentContext
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.infrastructure.events.AppEventBus
+import id.startapp.infrastructure.network.ConnectivityMonitor
+import id.startapp.infrastructure.network.ConnectivityStatus
+import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.HomeViewModel
 import id.startapp.presentation.screens.login.LoginViewModel
+import kotlinx.coroutines.flow.map
 import org.koin.mp.KoinPlatform
 
 /**
@@ -39,6 +43,8 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
                 )
             },
             homeResources = resources,
+            isOnline = koin.get<ConnectivityMonitor>().status.map { it != ConnectivityStatus.OFFLINE },
+            requestSync = BackgroundSyncManager::requestImmediateSync,
         ),
     )
 }

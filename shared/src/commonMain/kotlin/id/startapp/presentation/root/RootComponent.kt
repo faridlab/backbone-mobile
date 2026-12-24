@@ -9,6 +9,8 @@ import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.arkivanov.essenty.lifecycle.doOnStart
+import com.arkivanov.essenty.lifecycle.doOnStop
 import id.startapp.infrastructure.events.AppEvent
 import id.startapp.presentation.screens.home.HomeComponent
 import id.startapp.presentation.screens.home.HomeResources
@@ -20,6 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -33,6 +39,8 @@ class RootDependencies(
     val loginViewModel: (message: String?) -> LoginViewModel,
     val homeViewModel: () -> HomeViewModel,
     val homeResources: HomeResources,
+    val isOnline: Flow<Boolean>,
+    val requestSync: () -> Unit,
 )
 
 /**
@@ -114,7 +122,24 @@ class RootComponent(
             val signedOut = viewModel.state.first { it.isSignedOut }
             navigation.replaceAll(Config.Login(signedOut.signOutProblem))
         }
+        syncWhileInUse(childContext)
         return Child.Home(HomeComponent(childContext, viewModel, dependencies.homeResources))
+    }
+
+    /**
+     * Asks for a sync each time the app is in front with a connection. Home exists only with a
+     * session, so this covers signing in, opening the app, returning to it and coming back online.
+     */
+    private fun syncWhileInUse(home: ComponentContext) {
+        val isInFront = MutableStateFlow(false)
+        home.lifecycle.doOnStart { isInFront.value = true }
+        home.lifecycle.doOnStop { isInFront.value = false }
+        scopeOf(home).launch {
+            combine(isInFront, dependencies.isOnline) { inFront, online -> inFront && online }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect { dependencies.requestSync() }
+        }
     }
 
     /** A scope that ends with the component. */

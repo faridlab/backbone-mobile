@@ -5,6 +5,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -109,10 +110,13 @@ actual object BackgroundSyncManager {
         val immediateRequest = OneTimeWorkRequestBuilder<BackboneSyncWorker>()
             .setConstraints(constraints)
             .setInputData(Data.Builder().putString("trigger_type", "on_connect").build())
-            .addTag(BackboneSyncWorker.IMMEDIATE_SYNC_TAG)
             .build()
 
-        WorkManager.getInstance(context).enqueue(immediateRequest)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            BackboneSyncWorker.IMMEDIATE_SYNC_NAME,
+            ExistingWorkPolicy.KEEP,
+            immediateRequest,
+        )
 
         if (debugMode) {
             println("BackgroundSyncManager: Immediate sync requested (Android)")

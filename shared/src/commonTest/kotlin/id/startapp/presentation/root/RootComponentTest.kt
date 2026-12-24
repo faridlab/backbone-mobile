@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.resume
+import com.arkivanov.essenty.lifecycle.stop
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.FakeAuthRepository
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
@@ -20,6 +21,7 @@ import id.startapp.presentation.screens.home.ResourceOpener
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -45,8 +47,11 @@ class RootComponentTest {
         },
     )
 
+    private val online = MutableStateFlow(true)
+    private val lifecycle = LifecycleRegistry()
+    private var syncRequests = 0
+
     private fun root(signedIn: Boolean): RootComponent {
-        val lifecycle = LifecycleRegistry()
         val root = RootComponent(
             componentContext = DefaultComponentContext(lifecycle),
             dependencies = RootDependencies(
@@ -70,6 +75,8 @@ class RootComponentTest {
                     )
                 },
                 homeResources = resources,
+                isOnline = online,
+                requestSync = { syncRequests++ },
             ),
             context = Dispatchers.Unconfined,
         )
@@ -85,6 +92,32 @@ class RootComponentTest {
     }
 
     @Test
+    fun `opening the app and returning to it each ask for a sync`() {
+        root(signedIn = true)
+        assertEquals(1, syncRequests)
+
+        lifecycle.stop()
+        assertEquals(1, syncRequests)
+        lifecycle.resume()
+        assertEquals(2, syncRequests)
+    }
+
+    @Test
+    fun `a sync is asked for once the connection is back and the app is in front`() {
+        online.value = false
+        root(signedIn = true)
+        assertEquals(0, syncRequests)
+
+        online.value = true
+        assertEquals(1, syncRequests)
+
+        lifecycle.stop()
+        online.value = false
+        online.value = true
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
     fun `no session opens Login`() {
         val login = assertIs<RootComponent.Child.Login>(root(signedIn = false).child)
 
@@ -95,12 +128,14 @@ class RootComponentTest {
     fun `signing in opens Home`() {
         val root = root(signedIn = false)
         val viewModel = assertIs<RootComponent.Child.Login>(root.child).viewModel
+        assertEquals(0, syncRequests)
 
         viewModel.onIntent(LoginIntent.EmailChanged("me@example.com"))
         viewModel.onIntent(LoginIntent.PasswordChanged("secret"))
         viewModel.onIntent(LoginIntent.Submit)
 
         assertIs<RootComponent.Child.Home>(root.child)
+        assertEquals(1, syncRequests)
     }
 
     @Test
