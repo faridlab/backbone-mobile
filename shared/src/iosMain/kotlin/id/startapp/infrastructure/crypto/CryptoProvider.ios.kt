@@ -94,7 +94,7 @@ actual class CryptoProvider actual constructor() {
     }
 
     private fun aesCbcEncrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray? = memScoped {
-        val outputSize = data.size + kCCBlockSizeAES128
+        val outputSize = data.size + kCCBlockSizeAES128.toInt()
         val output = ByteArray(outputSize)
         val dataOutMoved = alloc<size_tVar>()
 
@@ -123,7 +123,7 @@ actual class CryptoProvider actual constructor() {
     }
 
     private fun aesCbcDecrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray? = memScoped {
-        val outputSize = data.size + kCCBlockSizeAES128
+        val outputSize = data.size + kCCBlockSizeAES128.toInt()
         val output = ByteArray(outputSize)
         val dataOutMoved = alloc<size_tVar>()
 
