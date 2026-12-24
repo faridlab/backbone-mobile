@@ -1,10 +1,8 @@
 package id.startapp.presentation.ui.extensions
 
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
 
 /**
  * Clears focus from the currently focused component when the user taps

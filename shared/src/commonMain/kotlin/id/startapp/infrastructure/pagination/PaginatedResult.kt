@@ -1,6 +1,5 @@
 package id.startapp.infrastructure.pagination
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

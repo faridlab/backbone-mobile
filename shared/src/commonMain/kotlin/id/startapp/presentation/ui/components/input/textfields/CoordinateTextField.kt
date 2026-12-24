@@ -28,7 +28,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.SurfaceGray300
-import kotlin.math.abs
 import kotlin.math.pow
 
 // Helper function to format Double to fixed decimal places
