@@ -11,6 +11,7 @@ sealed interface FieldKind {
     data object Date : FieldKind
 }
 
+/** [label] is a key of the words table, or the text itself; so is [FormField.label]. */
 data class ChoiceOption(val value: String, val label: String)
 
 /**

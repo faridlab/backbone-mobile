@@ -10,7 +10,7 @@ import id.startapp.infrastructure.pagination.PaginatedApiResponse
  */
 interface SyncEntityHandler {
 
-    /** Entity type string (e.g., "orders", "customers") */
+    /** Entity type string (e.g., "todos", "profiles") */
     val entityType: String
 
     /**

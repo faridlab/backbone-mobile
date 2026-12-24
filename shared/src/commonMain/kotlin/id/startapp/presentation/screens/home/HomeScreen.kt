@@ -20,6 +20,7 @@ import id.startapp.presentation.ui.components.button.TertiaryButton
 import id.startapp.presentation.ui.components.feedback.EmptyState
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
+import id.startapp.presentation.words.LocalWords
 
 @Composable
 fun HomeScreen(component: HomeComponent) {
@@ -37,13 +38,14 @@ fun HomeScreen(component: HomeComponent) {
 
 @Composable
 private fun HomeList(state: HomeState, onOpen: (String) -> Unit, onIntent: (HomeIntent) -> Unit) {
+    val words = LocalWords.current
     Scaffold(
         topBar = {
             BackboneTopBar(
-                title = "Home",
+                title = words("home.title"),
                 actions = {
                     TertiaryButton(
-                        text = "Sign out",
+                        text = words("home.sign_out"),
                         onClick = { onIntent(HomeIntent.SignOut) },
                         enabled = !state.isSigningOut,
                     )
@@ -53,12 +55,12 @@ private fun HomeList(state: HomeState, onOpen: (String) -> Unit, onIntent: (Home
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.entries.isEmpty()) {
-                EmptyState(message = "There is nothing here for your account yet.")
+                EmptyState(message = words("home.empty"))
             } else {
                 LazyColumn {
                     items(state.entries, key = { it.id }) { entry ->
                         ListItem(
-                            headlineContent = { Text(entry.title) },
+                            headlineContent = { Text(words(entry.title)) },
                             modifier = Modifier.clickable { onOpen(entry.id) },
                         )
                         HorizontalDivider()
@@ -72,15 +74,16 @@ private fun HomeList(state: HomeState, onOpen: (String) -> Unit, onIntent: (Home
 
 @Composable
 private fun UnsentChangesDialog(count: Long, onIntent: (HomeIntent) -> Unit) {
+    val words = LocalWords.current
     AlertDialog(
         onDismissRequest = { onIntent(HomeIntent.CancelSignOut) },
-        title = { Text("Sign out and lose changes?") },
-        text = { Text("Changes not sent yet: $count. Signing out deletes them for good.") },
+        title = { Text(words("home.unsent_title")) },
+        text = { Text(words("home.unsent_body", mapOf("count" to count))) },
         confirmButton = {
-            TertiaryButton(text = "Sign out", onClick = { onIntent(HomeIntent.ConfirmSignOut) })
+            TertiaryButton(text = words("home.sign_out"), onClick = { onIntent(HomeIntent.ConfirmSignOut) })
         },
         dismissButton = {
-            TertiaryButton(text = "Cancel", onClick = { onIntent(HomeIntent.CancelSignOut) })
+            TertiaryButton(text = words("common.cancel"), onClick = { onIntent(HomeIntent.CancelSignOut) })
         },
     )
 }

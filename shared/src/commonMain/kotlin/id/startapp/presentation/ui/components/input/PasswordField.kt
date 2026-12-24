@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import id.startapp.presentation.ui.theme.ErrorRed
+import id.startapp.presentation.words.LocalWords
 
 /**
  * Backbone Password Field
@@ -94,7 +95,7 @@ fun PasswordField(
                     } else {
                         Icons.Default.VisibilityOff
                     },
-                    contentDescription = if (isPasswordVisible) "Hide password" else "Show password",
+                    contentDescription = LocalWords.current(toggleKey(isPasswordVisible)),
                     tint = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -220,3 +221,5 @@ private fun calculatePasswordStrength(password: String): PasswordStrength {
         )
     }
 }
+
+private fun toggleKey(visible: Boolean) = if (visible) "common.hide_password" else "common.show_password"

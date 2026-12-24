@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.theme.ErrorRed
+import id.startapp.presentation.words.LocalWords
 
 /**
  * Backbone Top App Bar
@@ -80,7 +81,7 @@ fun BackboneTopBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back"
+                        contentDescription = LocalWords.current("common.back")
                     )
                 }
             }
@@ -320,7 +321,7 @@ private fun BackButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Back"
+            contentDescription = LocalWords.current("common.back")
         )
     }
 }

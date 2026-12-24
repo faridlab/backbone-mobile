@@ -56,7 +56,7 @@ class LoginUseCaseTest {
         assertIs<NetworkError.ValidationError>(result.error)
         val error = result.error as NetworkError.ValidationError
         assertTrue(error.hasError("password"))
-        assertEquals("Password is required", error.errors["password"])
+        assertEquals("error.password_required", error.errors["password"])
         assertEquals(0, fakeRepo.loginCallCount)
     }
 

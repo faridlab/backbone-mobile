@@ -6,7 +6,10 @@ import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 
-/** Second step of a sign-in for an account with two-factor sign-in. */
+/**
+ * Second step of a sign-in for an account with two-factor sign-in. A code refused here is reported
+ * as a key of the words table.
+ */
 class CompleteMfaLoginUseCase(
     private val authRepository: AuthRepository
 ) {
@@ -22,10 +25,10 @@ class CompleteMfaLoginUseCase(
         }
         val problem = when (trimmed) {
             is SecondFactor.AuthenticatorCode ->
-                "Enter the 6-digit code".takeUnless {
+                "error.code_six_digits".takeUnless {
                     trimmed.value.length == CODE_LENGTH && trimmed.value.all(Char::isDigit)
                 }
-            is SecondFactor.BackupCode -> "Enter a backup code".takeIf { trimmed.value.isEmpty() }
+            is SecondFactor.BackupCode -> "error.backup_code_required".takeIf { trimmed.value.isEmpty() }
         }
         return if (problem != null) {
             Result.Error(NetworkError.ValidationError(mapOf("code" to problem)))

@@ -114,11 +114,14 @@ import io.ktor.client.HttpClient
 class CatalogApiClient(
     httpClient: HttpClient,
     baseUrl: String,
-) : BaseCrudApiClient<ProductDto>(
-    httpClient = httpClient,
-    baseUrl = baseUrl,
-    endpoint = "catalog/products",
-)
+) : BaseCrudApiClient<ProductDto>(httpClient, baseUrl) {
+    override val basePath = "$baseUrl/api/v1/catalog/products"
+
+    override suspend fun deserializeOne(response: HttpResponse): ProductDto = response.body()
+
+    override suspend fun deserializeList(response: HttpResponse): BackendPaginatedResponse<ProductDto> =
+        response.body()
+}
 ```
 
 Repository wires API + cache together:
@@ -169,7 +172,7 @@ initKoin {
 }
 ```
 
-On iOS, pass it to `initKoinIOS` in `shared/src/iosMain/.../Main_ios.kt`.
+On iOS, add it to the `initKoin()` call inside `initKoinIOS`, in `shared/src/iosMain/.../Main_ios.kt`.
 
 ## 5. Add the UI
 
@@ -184,14 +187,14 @@ class ProductListViewModel(
         ProductListIntent.Load -> launch {
             when (val r = listProducts()) {
                 is Result.Success -> setState { ProductListState.Loaded(r.data) }
-                is Result.Error -> emitEffect(ProductListEffect.ShowError(r.error.message()))
+                is Result.Error -> sendEffect(ProductListEffect.ShowError(r.error.message))
             }
         }
     }
 }
 ```
 
-Screens use `koinInject()` / `koinViewModel()` and call `component.send(ProductListIntent.Load)` on composition. When you wire `MainActivity` to a real navigator (Decompose is a good KMP fit), add a child for the module.
+Screens use `koinInject()` / `koinViewModel()` and call `viewModel.onIntent(ProductListIntent.Load)` on composition. Navigation is Decompose: add a child for the module to `presentation/root/RootComponent.kt`.
 
 ## 6. (Optional) Register a sync handler
 

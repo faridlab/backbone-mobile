@@ -2,17 +2,19 @@ package id.startapp.presentation.screens.login
 
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
-import id.startapp.application.utils.formatDuration
-import id.startapp.core.error.toAppError
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.parseApiErrorBody
+import id.startapp.presentation.util.kindSentence
+import id.startapp.presentation.util.sentence
 import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
 import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
+import id.startapp.presentation.words.Phrase
+import id.startapp.presentation.words.durationPhrase
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,11 +27,12 @@ data class LoginState(
     val password: String = "",
     val code: String = "",
     val useBackupCode: Boolean = false,
+    /** Field errors are keys of the words table or the server's own message. */
     val emailError: String? = null,
     val passwordError: String? = null,
     val codeError: String? = null,
     /** A message that belongs to no field. */
-    val message: String? = null,
+    val message: Phrase? = null,
     val isSubmitting: Boolean = false,
     val isSignedIn: Boolean = false,
 ) : UiState {
@@ -55,13 +58,12 @@ sealed interface LoginIntent : UiIntent {
 sealed interface LoginEffect : UiEffect
 
 private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
-private const val ENROLMENT_MESSAGE =
-    "Your account must set up two-factor sign-in first. Do this on the web, then sign in here."
-private const val WRONG_CREDENTIALS_MESSAGE = "Invalid email or password"
-private const val EXPIRED_STEP_MESSAGE = "This sign-in has expired. Enter your password again."
+
+/** What the server answers to a wrong email or password. */
+private const val SERVER_WRONG_CREDENTIALS = "Invalid email or password"
 
 /**
- * @param initialMessage Why the sign-in screen is showing, such as an ended session
+ * @param initialMessage Why the sign-in screen is showing, as a key of the words table
  */
 class LoginViewModel(
     private val login: LoginUseCase,
@@ -75,7 +77,7 @@ class LoginViewModel(
 
     // Not through initialState(): the base class asks for it before this class has its properties.
     init {
-        setState { copy(message = initialMessage) }
+        setState { copy(message = initialMessage?.let { Phrase(it) }) }
     }
 
     override fun initialState() = LoginState()
@@ -135,7 +137,7 @@ class LoginViewModel(
         setState { copy(password = "", code = "", isSubmitting = false, isSignedIn = true) }
     }
 
-    private fun backToPassword(message: String?) {
+    private fun backToPassword(message: Phrase?) {
         mfaToken = null
         setState {
             LoginState(email = email, message = message)
@@ -151,11 +153,14 @@ class LoginViewModel(
                 copy(
                     emailError = onFields["email"],
                     passwordError = onFields["password"],
-                    message = rest.ifEmpty { null },
+                    message = rest.ifEmpty { null }?.let { Phrase(it) },
                 )
             }
             is NetworkError.Unauthorized ->
-                setState { copy(message = parseApiErrorBody(error.errorBody)?.sentence ?: WRONG_CREDENTIALS_MESSAGE) }
+                setState {
+                    val reason = parseApiErrorBody(error.errorBody)?.sentence
+                    copy(message = Phrase(reason ?: "login.wrong_credentials"))
+                }
             is NetworkError.Forbidden -> setState { copy(message = refusal(error)) }
             else -> setState { copy(message = general(error)) }
         }
@@ -170,23 +175,23 @@ class LoginViewModel(
             is NetworkError.Unauthorized -> {
                 val reason = parseApiErrorBody(error.errorBody)?.sentence
                 backToPassword(
-                    message = reason?.takeIf { it == WRONG_CREDENTIALS_MESSAGE } ?: EXPIRED_STEP_MESSAGE
+                    message = Phrase(reason?.takeIf { it == SERVER_WRONG_CREDENTIALS } ?: "login.step_expired")
                 )
             }
             else -> setState { copy(message = general(error)) }
         }
     }
 
-    private fun refusal(error: NetworkError.Forbidden): String {
+    private fun refusal(error: NetworkError.Forbidden): Phrase {
         val body = parseApiErrorBody(error.errorBody)
-        if (body?.code == ENROLMENT_REQUIRED_CODE) return ENROLMENT_MESSAGE
-        return body?.sentence ?: general(error)
+        if (body?.code == ENROLMENT_REQUIRED_CODE) return Phrase("login.enrolment_required")
+        return body?.sentence?.let { Phrase(it) } ?: general(error)
     }
 
-    private fun general(error: NetworkError): String = when {
-        error !is NetworkError.TooManyRequests -> error.toAppError().displayMessage
+    private fun general(error: NetworkError): Phrase = when {
+        error !is NetworkError.TooManyRequests -> error.kindSentence()
         // One second is what the error reader fills in when the server names no wait.
-        error.retryAfterSeconds <= 1 -> error.message
-        else -> "Too many attempts. Try again in ${formatDuration(error.retryAfterSeconds.toLong())}."
+        error.retryAfterSeconds <= 1 -> error.sentence()
+        else -> Phrase("login.throttled", mapOf("duration" to durationPhrase(error.retryAfterSeconds.toLong())))
     }
 }

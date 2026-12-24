@@ -1,7 +1,6 @@
 package id.startapp.application.usecases.auth
 
 import id.startapp.application.security.RateLimiter
-import id.startapp.application.utils.formatDuration
 import id.startapp.application.validators.FieldValidators
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.repository.AuthRepository
@@ -38,7 +37,8 @@ class LoginUseCase(
             return Result.Error(
                 NetworkError.TooManyRequests(
                     retryAfterSeconds = retryAfterSeconds.toInt(),
-                    message = "Too many login attempts. Please try again in ${formatDuration(retryAfterSeconds)}."
+                    // A key of the words table. A longer wait is worded by the screen from the seconds.
+                    message = "error.login_too_soon"
                 )
             )
         }
@@ -47,20 +47,24 @@ class LoginUseCase(
         val emailResult = FieldValidators.validateEmail(email)
         if (emailResult is FieldValidators.EmailResult.Invalid) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("email" to emailResult.reason))
+                NetworkError.ValidationError(mapOf("email" to emailProblem(email)))
             )
         }
 
         // Check for empty password - don't send unnecessary requests
         if (password.isEmpty()) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("password" to "Password is required"))
+                NetworkError.ValidationError(mapOf("password" to "error.password_required"))
             )
         }
 
         // Attempt login (server will validate the password)
         return authRepository.login(email, password)
     }
+
+    // Errors raised here are keys of the words table, so the screen shows them in its language.
+    private fun emailProblem(email: String) =
+        if (email.isBlank()) "error.email_required" else "error.email_invalid"
 
     /**
      * Get the number of remaining login attempts in the current window.

@@ -41,22 +41,17 @@ open ios/iosApp.xcodeproj
   - Monitoring (`CrashReporter`, `Analytics`, `PerformanceMonitor`) as no-op stubs
   - Connectivity monitor, feature flags, encryption of locally stored records
 - **Presentation**: theme + a reusable Compose component library (inputs, cards,
-  charts, feedback, media, tree, etc.). Entry screen is a bare "Backbone" label.
+  charts, feedback, media, tree, etc.), sign-in and home screens, and list, detail
+  and form screens for registered records
 - **Config**: Detekt rules, gradle wrapper 9.7, Kotlin 2.4, Compose Multiplatform
 
 ## What is NOT in the skeleton
 
 - No business modules (no bersihir, bucket, corpus, sapiens)
-- No business screens (orders, inventory, settings, notifications, dashboards, …)
-- No navigation graph — Android and iOS each render a single placeholder Compose screen
+- No business screens, and no settings or notification screens
 - No `google-services.json` — and no Firebase dependency; see
   [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md#push-notifications) to add push
-- No OAuth, no role/permission gating, no session context
-
-## Known carry-over issues
-
-- **Android `MainActivity`**: wired to a single placeholder Compose screen.
-  Replace with your own navigation component when adding modules.
+- No OAuth
 
 ## Package & naming
 

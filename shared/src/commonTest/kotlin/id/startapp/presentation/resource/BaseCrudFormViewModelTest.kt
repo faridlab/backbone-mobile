@@ -4,6 +4,7 @@ import id.startapp.core.usecase.toUseCases
 import id.startapp.core.viewmodel.BaseCrudFormViewModel
 import id.startapp.core.viewmodel.CrudFormIntent
 import id.startapp.domain.types.NetworkError
+import id.startapp.presentation.words.Phrase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -103,7 +104,7 @@ class BaseCrudFormViewModelTest {
         submit(viewModel)
 
         assertEquals(mapOf("item_count" to "too high"), viewModel.currentState.fieldErrors)
-        assertEquals("Quota reached\nlines/0: empty", viewModel.currentState.error)
+        assertEquals(Phrase("Quota reached\nlines/0: empty"), viewModel.currentState.error)
         assertFalse(viewModel.currentState.isSaving)
 
         viewModel.type("item_count", "1")

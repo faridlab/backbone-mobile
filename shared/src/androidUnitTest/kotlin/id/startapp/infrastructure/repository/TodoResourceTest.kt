@@ -7,6 +7,7 @@ import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.dao.TodoDao
 import id.startapp.infrastructure.sync.createInMemoryDriver
 import id.startapp.presentation.resource.todoResource
+import id.startapp.presentation.words.Words
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -53,7 +54,7 @@ class TodoResourceTest {
         service.update(resource.id(milk), loaded.copy(isCompleted = true))
         val updated = (service.getById(milk.id) as Result.Success).data
         assertEquals(milk.createdAt, updated.createdAt)
-        assertEquals("Done", resource.line(updated).status)
+        assertEquals("Done", Words.english(assertNotNull(resource.line(updated).status)))
 
         service.delete(milk.id)
         assertEquals(listOf("Call home"), page().data.map { it.title })

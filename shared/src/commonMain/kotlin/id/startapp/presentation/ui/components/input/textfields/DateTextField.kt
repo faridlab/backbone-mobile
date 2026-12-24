@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.ErrorRed
+import id.startapp.presentation.words.LocalWords
 import kotlinx.datetime.LocalDate
 
 /**
@@ -57,7 +58,7 @@ fun DateTextField(
     onDateChange: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     externalLabel: String? = null,
-    placeholder: String? = "Select date",
+    placeholder: String? = LocalWords.current("common.select_date"),
     enabled: Boolean = true,
     minDate: LocalDate? = null,
     maxDate: LocalDate? = null,
@@ -66,14 +67,11 @@ fun DateTextField(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
 
+    val words = LocalWords.current
+
     // Simple date formatter for display
-    fun formatDate(localDate: LocalDate): String {
-        val monthNames = listOf(
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-        )
-        return "${localDate.dayOfMonth} ${monthNames[localDate.monthNumber - 1]} ${localDate.year}"
-    }
+    fun formatDate(localDate: LocalDate): String =
+        "${localDate.dayOfMonth} ${words("date.month.${localDate.monthNumber}")} ${localDate.year}"
 
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = localDateToMillis(date),
@@ -100,14 +98,14 @@ fun DateTextField(
                         showDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text(words("common.ok"))
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showDatePicker = false }
                 ) {
-                    Text("Cancel")
+                    Text(words("common.cancel"))
                 }
             }
         ) {
@@ -136,13 +134,13 @@ fun DateTextField(
         ) {
             Icon(
                 imageVector = Icons.Rounded.CalendarMonth,
-                contentDescription = "Select date",
+                contentDescription = words("common.select_date"),
                 tint = if (error != null) ErrorRed else BackboneBlue,
                 modifier = Modifier.width(18.dp).height(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = date?.let { formatDate(it) } ?: (placeholder ?: "Select date"),
+                text = date?.let { formatDate(it) } ?: (placeholder ?: words("common.select_date")),
                 color = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurface
             )
         }

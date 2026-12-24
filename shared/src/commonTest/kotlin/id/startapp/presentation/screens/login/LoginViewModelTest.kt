@@ -7,6 +7,8 @@ import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
+import id.startapp.presentation.words.Phrase
+import id.startapp.presentation.words.Words
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +27,13 @@ class LoginViewModelTest {
         initialMessage = message,
         context = Dispatchers.Unconfined,
     )
+
+    /** What the screen shows in English for a part of the state; empty when there is nothing. */
+    private fun LoginViewModel.english(part: LoginState.() -> Any?): String = when (val text = currentState.part()) {
+        is Phrase -> Words.english(text)
+        is String -> Words.english(text)
+        else -> ""
+    }
 
     private fun LoginViewModel.signIn(email: String = "me@example.com", password: String = "secret") {
         onIntent(LoginIntent.EmailChanged(email))
@@ -59,7 +68,7 @@ class LoginViewModelTest {
     fun `a wrong password is reported`() {
         val vm = failing(NetworkError.Unauthorized("""{"error":"Invalid email or password"}"""))
 
-        assertEquals("Invalid email or password", vm.currentState.message)
+        assertEquals("Invalid email or password", vm.english { message })
         assertEquals(false, vm.currentState.isSignedIn)
         assertEquals(false, vm.currentState.isSubmitting)
     }
@@ -73,7 +82,7 @@ class LoginViewModelTest {
         assertEquals(0, repository.loginCallCount)
 
         vm.signIn(password = "")
-        assertEquals("Password is required", vm.currentState.passwordError)
+        assertEquals("Password is required", vm.english { passwordError })
     }
 
     @Test
@@ -83,21 +92,21 @@ class LoginViewModelTest {
         )
 
         assertEquals("Too short", vm.currentState.passwordError)
-        assertEquals("Try again", vm.currentState.message)
+        assertEquals("Try again", vm.english { message })
     }
 
     @Test
     fun `a throttled sign-in shows the wait the server names`() {
         val vm = failing(NetworkError.TooManyRequests(retryAfterSeconds = 120))
 
-        assertTrue(vm.currentState.message.orEmpty().startsWith("Too many attempts. Try again in 2"))
+        assertTrue(vm.english { message }.startsWith("Too many attempts. Try again in 2"))
     }
 
     @Test
     fun `a throttled sign-in without a wait shows what the server said`() {
         val vm = failing(NetworkError.TooManyRequests(1, "Too many attempts. Please try again later."))
 
-        assertEquals("Too many attempts. Please try again later.", vm.currentState.message)
+        assertEquals("Too many attempts. Please try again later.", vm.english { message })
     }
 
     @Test
@@ -106,13 +115,13 @@ class LoginViewModelTest {
             NetworkError.Forbidden("""{"error":"x","code":"MFA_ENROLMENT_REQUIRED","mfa_token":"m"}""")
         )
 
-        assertTrue(vm.currentState.message.orEmpty().contains("on the web"))
+        assertTrue(vm.english { message }.contains("on the web"))
         assertEquals(LoginStep.Password, vm.currentState.step)
     }
 
     @Test
     fun `an ended session is explained`() {
-        assertEquals("Ended", viewModel("Ended").currentState.message)
+        assertEquals(Phrase("session.expired"), viewModel("session.expired").currentState.message)
     }
 
     @Test
@@ -144,7 +153,7 @@ class LoginViewModelTest {
 
         vm.send("12ab")
 
-        assertEquals("Enter the 6-digit code", vm.currentState.codeError)
+        assertEquals("Enter the 6-digit code", vm.english { codeError })
         assertTrue(repository.mfaAttempts.isEmpty())
     }
 
@@ -169,7 +178,7 @@ class LoginViewModelTest {
 
         assertEquals(LoginStep.Password, vm.currentState.step)
         assertEquals("me@example.com", vm.currentState.email)
-        assertTrue(vm.currentState.message.orEmpty().contains("expired"))
+        assertTrue(vm.english { message }.contains("expired"))
 
         // The dead token is gone: the next submit is a password sign-in again.
         vm.signIn()

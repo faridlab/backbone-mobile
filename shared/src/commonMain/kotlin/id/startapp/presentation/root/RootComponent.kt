@@ -16,6 +16,7 @@ import id.startapp.presentation.screens.home.HomeComponent
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.HomeViewModel
 import id.startapp.presentation.screens.login.LoginViewModel
+import id.startapp.presentation.words.Words
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-private const val SESSION_EXPIRED_MESSAGE = "Your session has ended. Sign in again."
+private const val SESSION_EXPIRED_MESSAGE = "session.expired"
 
 /** What the app's navigation needs from the rest of the app. */
 class RootDependencies(
@@ -50,6 +51,8 @@ class RootDependencies(
 class RootComponent(
     componentContext: ComponentContext,
     private val dependencies: RootDependencies,
+    /** The words every screen shows; its saved language is read before leaving Splash. */
+    val words: Words,
     private val context: CoroutineContext = Dispatchers.Main.immediate,
 ) : ComponentContext by componentContext {
 
@@ -91,6 +94,8 @@ class RootComponent(
         }
         // Also covers a restored Home whose session ended while the app was not running.
         scope.launch {
+            // Before leaving Splash, so that no screen shows in another language first.
+            words.load()
             val signedIn = dependencies.isSignedIn()
             val current = stack.active.configuration
             when {

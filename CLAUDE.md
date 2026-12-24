@@ -17,7 +17,7 @@ A KMP app with shared business logic in `commonMain`, platform code in `androidM
 ./gradlew :shared:iosSimulatorArm64Binaries
 
 # Tests
-./gradlew :shared:commonTest
+./gradlew :shared:testDebugUnitTest
 ./gradlew :android:testDebugUnitTest
 
 # Lint
@@ -25,6 +25,21 @@ A KMP app with shared business logic in `commonMain`, platform code in `androidM
 ```
 
 Inside a Metaphor workspace, `metaphor dev serve` / `metaphor dev test` may wrap these.
+
+## One skeleton, shared by every app (MUST)
+
+This repo is **upstream of every mobile app cloned from it**. A clone takes updates by merging this repo, so a
+change kept only in one clone is lost to all the others and conflicts with later updates.
+
+- **The skeleton owns** what any app needs: generic screens, navigation, components, and the tests of them.
+- **A product supplies** its tabs, intro pages, extra profile rows and settings, branding and words. It does so
+  through extension points this repo offers, never by editing generic code in the clone. Those extension points
+  are added here as they are needed; where one is missing, add it here first.
+- **Stay product-neutral.** No product names and no business words in this repo, in code, constants or examples.
+- **A generic change that starts in a clone comes here**, with its tests; the clone then merges it and drops its
+  own copy.
+- **The test**, before writing anything: "Would a second app want this?" Yes: here. Only this product: in the
+  product's repo.
 
 ## Rules
 
@@ -65,10 +80,10 @@ shared/src/
 │   │   ├── persistence/
 │   │   └── sync/
 │   ├── <pkg>/presentation/
-│   │   ├── theme/                     # Material 3 theme
-│   │   ├── components/                # shared Compose components
+│   │   ├── ui/theme/                  # Material 3 theme
+│   │   ├── ui/components/             # shared Compose components
 │   │   └── screens/<feature>/         # per-feature screens + ViewModels
-│   └── <pkg>/di/DiModule.kt           # Koin modules
+│   └── <pkg>/infrastructure/di/DiModule.kt  # Koin modules
 ├── commonMain/sqldelight/<pkg>/db/
 │   └── *.sq                           # SQLDelight schemas + queries
 ├── androidMain/kotlin/<pkg>/          # OkHttp engine, EncryptedSharedPreferences, Biometric API
@@ -106,7 +121,7 @@ local.properties                       # API_BASE_URL, GOOGLE_MAPS_API_KEY, etc.
 
 - `gradle/libs.versions.toml` — pinned library versions.
 - `shared/build.gradle.kts` — KMP targets, source-set wiring.
-- `shared/src/commonMain/kotlin/<pkg>/di/DiModule.kt` — Koin composition.
+- `shared/src/commonMain/kotlin/<pkg>/infrastructure/di/DiModule.kt` — Koin composition.
 - `shared/src/commonMain/kotlin/<pkg>/infrastructure/sync/` — sync engine patterns.
 - `local.properties.example` (if present) — required local overrides.
 

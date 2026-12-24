@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.accessibility.TestTags
 import id.startapp.presentation.ui.theme.BackboneBlue
+import id.startapp.presentation.words.LocalWords
 
 /**
  * Backbone Search Field
@@ -45,7 +46,7 @@ fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search...",
+    placeholder: String = LocalWords.current("common.search_placeholder"),
     onSearch: () -> Unit = {},
     enabled: Boolean = true
 ) {
@@ -62,7 +63,7 @@ fun SearchField(
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Search",
+                contentDescription = LocalWords.current("common.search"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
@@ -71,7 +72,7 @@ fun SearchField(
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         imageVector = Icons.Default.Clear,
-                        contentDescription = "Clear search",
+                        contentDescription = LocalWords.current("common.clear_search"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

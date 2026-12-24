@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.asSharedFlow
  * Usage:
  * ```
  * // Emit
- * appEventBus.emit(AppEvent.OrderCreated(orderId))
+ * appEventBus.emit(AppEvent.OnboardingCompleted)
  *
  * // Collect in a composable
  * LaunchedEffect(Unit) {
  *     appEventBus.events.collect { event ->
  *         when (event) {
- *             is AppEvent.OrderCreated -> refreshOrders()
+ *             is AppEvent.ConflictDetected -> reload(event.entityType, event.entityId)
  *             ...
  *         }
  *     }
@@ -50,8 +50,6 @@ class AppEventBus {
  * Application-level events for cross-screen communication.
  */
 sealed class AppEvent {
-    data class OrderCreated(val orderId: String) : AppEvent()
-    data class OrderUpdated(val orderId: String) : AppEvent()
     data object OnboardingCompleted : AppEvent()
     data object SessionExpired : AppEvent()
 

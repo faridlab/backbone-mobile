@@ -7,6 +7,7 @@ import com.arkivanov.decompose.ComponentContext
  * One line of the Home list.
  *
  * @property id Passed to [ResourceOpener.open]
+ * @property title A key of the words table, or the text itself
  * @property permission What the user needs to see the entry, such as `todo:read`
  */
 data class HomeEntry(val id: String, val title: String, val permission: String)
