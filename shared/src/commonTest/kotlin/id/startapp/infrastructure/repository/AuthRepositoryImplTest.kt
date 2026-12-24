@@ -1,5 +1,7 @@
 package id.startapp.infrastructure.repository
 
+import id.startapp.infrastructure.network.api.EnrolledSignIn
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
@@ -109,6 +111,16 @@ class AuthRepositoryImplTest {
         assertIs<Result.Success<LoginResult>>(result)
         assertIs<LoginResult.TwoFactorRequired>(result.data)
         assertNull(tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `enrolment during sign-in stores the session and hands on the backup codes`() = runTest {
+        val (repo, _, tokenStorage) = createRepo()
+
+        val result = repo.confirmTwoFactorEnrolment("m", "123456")
+
+        assertEquals(listOf("a1", "b2"), result.getOrThrow())
+        assertEquals("mfa-access", tokenStorage.storedToken?.accessToken)
     }
 
     // ========================
@@ -489,6 +501,12 @@ class FakeAuthApiClientForRepo(
     var mfaResult: Result<AuthToken> = Result.Success(AuthToken("mfa-access", "mfa-refresh", 3600))
 
     override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> = mfaResult
+
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> =
+        Result.Success(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"))
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn> =
+        mfaResult.map { EnrolledSignIn(it, listOf("a1", "b2")) }
 
     override suspend fun register(email: String, password: String, confirmPassword: String): Result<RegisterResult> = registerResult
 

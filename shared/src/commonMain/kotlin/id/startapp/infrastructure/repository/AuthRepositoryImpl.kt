@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.auth.repository.AuthRepository
@@ -46,6 +47,16 @@ class AuthRepositoryImpl(
     override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
         return when (val result = authApiClient.completeMfaLogin(mfaToken, factor)) {
             is Result.Success -> startSession(result.data).map { result.data }
+            is Result.Error -> result
+        }
+    }
+
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> =
+        authApiClient.startTwoFactorEnrolment(mfaToken)
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<List<String>> {
+        return when (val result = authApiClient.confirmTwoFactorEnrolment(mfaToken, code)) {
+            is Result.Success -> startSession(result.data.token).map { result.data.backupCodes }
             is Result.Error -> result
         }
     }

@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
@@ -33,6 +34,16 @@ interface AuthRepository {
      * @return Result containing the new session's token
      */
     suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
+
+    /** Start the enrolment a sign-in that answered [LoginResult.TwoFactorSetupRequired] is held for. */
+    suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup>
+
+    /**
+     * Confirm that enrolment, which also signs in.
+     *
+     * @return the backup codes, which are not answered again
+     */
+    suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<List<String>>
 
     /**
      * Authenticate a user with OAuth provider.

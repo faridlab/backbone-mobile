@@ -1,5 +1,9 @@
 package id.startapp.infrastructure.network.api
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.SerializationException
+import id.startapp.domain.types.NetworkError
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
@@ -36,11 +40,38 @@ class AuthApiClient(
      */
     override suspend fun login(email: String, password: String): Result<LoginResult> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.LOGIN) {
-                contentType(ContentType.Application.Json)
-                setBody(LoginRequestDto(email = email, password = password))
+            try {
+                val response = httpClient.post(ApiConfig.Auth.LOGIN) {
+                    contentType(ContentType.Application.Json)
+                    setBody(LoginRequestDto(email = email, password = password))
+                }
+                response.body<LoginResponse>().toLoginResult()
+            } catch (e: NetworkError.Forbidden) {
+                // A policy holds the sign-in until two-factor is set up, and says so with a 403.
+                enrolmentChallenge(e.errorBody) ?: throw e
             }
-            response.body<LoginResponse>().toLoginResult()
+        }
+    }
+
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> {
+        return apiCall {
+            httpClient.post(ApiConfig.Auth.LOGIN_MFA_ENROLMENT) {
+                contentType(ContentType.Application.Json)
+                setBody(MfaEnrolmentRequestDto(mfaToken))
+            }.readSensitive<TwoFactorSetupResponse>().toSetup()
+        }
+    }
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn> {
+        return apiCall {
+            val response = httpClient.post(ApiConfig.Auth.LOGIN_MFA_ENROLMENT_CONFIRM) {
+                contentType(ContentType.Application.Json)
+                setBody(MfaEnrolmentConfirmRequestDto(mfaToken, code))
+            }.readSensitive<EnrolmentTokensResponse>()
+            EnrolledSignIn(
+                AuthToken.fromResponse(response.accessToken, response.refreshToken, response.expiresIn),
+                response.backupCodes,
+            )
         }
     }
 
@@ -343,7 +374,57 @@ private data class ResetPasswordRequestDto(
     val confirmPassword: String
 )
 
+@Serializable
+private data class MfaEnrolmentRequestDto(
+    @SerialName("mfa_token")
+    val mfaToken: String
+)
+
+@Serializable
+private data class MfaEnrolmentConfirmRequestDto(
+    @SerialName("mfa_token")
+    val mfaToken: String,
+    val code: String
+)
+
 // ── Response DTOs ────────────────────────────────────────────────────────────
+
+@Serializable
+private data class EnrolmentTokensResponse(
+    @SerialName("access_token")
+    val accessToken: String,
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    @SerialName("expires_in")
+    val expiresIn: Long,
+    @SerialName("backup_codes")
+    val backupCodes: List<String>
+)
+
+private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
+
+@Serializable
+private data class EnrolmentChallengeDto(
+    val code: String,
+    @SerialName("mfa_token")
+    val mfaToken: String,
+    @SerialName("expires_in")
+    val expiresIn: Long
+)
+
+private val challengeJson = Json { ignoreUnknownKeys = true }
+
+/** The challenge in the body of a 403, or null when the refusal is another one. */
+private fun enrolmentChallenge(body: String?): LoginResult.TwoFactorSetupRequired? {
+    val challenge = try {
+        challengeJson.decodeFromString<EnrolmentChallengeDto>(body.orEmpty())
+    } catch (_: SerializationException) {
+        // Not this refusal; the caller keeps the error it has.
+        return null
+    }
+    if (challenge.code != ENROLMENT_REQUIRED_CODE) return null
+    return LoginResult.TwoFactorSetupRequired(challenge.mfaToken, challenge.expiresIn)
+}
 
 @Serializable
 private data class MessageResponse(

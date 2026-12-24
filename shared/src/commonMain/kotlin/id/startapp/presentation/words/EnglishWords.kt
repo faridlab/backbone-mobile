@@ -116,8 +116,6 @@ internal val englishWords: Map<String, String> = mapOf(
     "login.back" to "Back to sign in",
     "login.backup_code" to "Backup code",
     "login.email" to "Email",
-    "login.enrolment_required" to
-        "Your account must set up two-factor sign-in first. Do this on the web, then sign in here.",
     "login.password" to "Password",
     "login.step_expired" to "This sign-in has expired. Enter your password again.",
     "login.submit" to "Sign in",
@@ -204,6 +202,7 @@ internal val englishWords: Map<String, String> = mapOf(
     "two_factor.code_refused" to "That code was not accepted. Wait for a new one and try again.",
     "two_factor.codes_left" to "Backup codes left: {number}",
     "two_factor.codes_saved" to "I have saved the codes",
+    "two_factor.codes_title" to "Save your backup codes",
     "two_factor.codes_warning" to "Save these backup codes now. They are not shown again. Each works once, when you cannot use your authenticator app.",
     "two_factor.confirm" to "Confirm",
     "two_factor.copied" to "Copied",

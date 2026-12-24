@@ -30,6 +30,8 @@ object ApiConfig {
     object Auth {
         val LOGIN: String get() = "$baseUrl/auth/login"
         val LOGIN_MFA: String get() = "$baseUrl/auth/login/mfa"
+        val LOGIN_MFA_ENROLMENT: String get() = "$baseUrl/auth/login/mfa/enrolment"
+        val LOGIN_MFA_ENROLMENT_CONFIRM: String get() = "$baseUrl/auth/login/mfa/enrolment/confirm"
         val REGISTER: String get() = "$baseUrl/auth/register"
         val REFRESH: String get() = "$baseUrl/auth/refresh"
         val LOGOUT: String get() = "$baseUrl/auth/logout"

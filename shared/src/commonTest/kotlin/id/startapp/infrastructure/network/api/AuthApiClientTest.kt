@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.network.api
 
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
@@ -111,6 +112,64 @@ class AuthApiClientTest {
 
             assertIs<NetworkError.Unauthorized>(assertIs<Result.Error>(result).error)
         }
+    }
+
+    @Test
+    fun `a policy that requires enrolment answers with the challenge for it`() = runTest {
+        val client = clientAnswering(
+            """{"error":"x","code":"MFA_ENROLMENT_REQUIRED","enrolment_required":true,"mfa_token":"m","expires_in":600}""",
+            HttpStatusCode.Forbidden,
+        )
+
+        val result = client.login("me@example.com", "secret")
+
+        assertEquals(LoginResult.TwoFactorSetupRequired(mfaToken = "m", expiresIn = 600), result.getOrThrow())
+    }
+
+    @Test
+    fun `any other refusal of a sign-in stays an error`() = runTest {
+        val client = clientAnswering("""{"error":"Origin not allowed"}""", HttpStatusCode.Forbidden)
+
+        val error = assertIs<Result.Error>(client.login("me@example.com", "secret")).error
+
+        assertIs<NetworkError.Forbidden>(error)
+    }
+
+    @Test
+    fun `enrolment during sign-in is started with the challenge`() = runTest {
+        val client = clientAnswering("""{"device_id":"d","secret":"SECRETKEY","otpauth_url":"otpauth://totp/x"}""")
+
+        val result = client.startTwoFactorEnrolment("m")
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/login/mfa/enrolment"), sentUrl)
+        assertEquals("m", sentJson().text("mfa_token"))
+        assertEquals(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"), result.getOrThrow())
+    }
+
+    @Test
+    fun `confirming that enrolment answers the tokens and the backup codes`() = runTest {
+        val client = clientAnswering(
+            """{"access_token":"a","refresh_token":"r","expires_in":900,"backup_codes":["a1","b2"]}"""
+        )
+
+        val result = client.confirmTwoFactorEnrolment("m", "123456").getOrThrow()
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/login/mfa/enrolment/confirm"), sentUrl)
+        assertEquals("m", sentJson().text("mfa_token"))
+        assertEquals("123456", sentJson().text("code"))
+        assertEquals("a", result.token.accessToken)
+        assertEquals("r", result.token.refreshToken)
+        assertEquals(listOf("a1", "b2"), result.backupCodes)
+    }
+
+    @Test
+    fun `an unreadable enrolment answer is not quoted in the error`() = runTest {
+        val client = clientAnswering("""{"secret":"SECRETKEY"}""")
+
+        val error = assertIs<Result.Error>(client.startTwoFactorEnrolment("m")).error
+
+        assertIs<NetworkError.UnknownError>(error)
+        assertTrue("SECRETKEY" !in "$error ${error.cause}")
     }
 
     @Test

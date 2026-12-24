@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
@@ -12,7 +13,16 @@ import id.startapp.domain.types.Result
 interface SecondFactorApi {
 
     suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
+
+    /** Starts the enrolment a sign-in is held for. */
+    suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup>
+
+    /** Confirms that enrolment with the first code, which also completes the sign-in. */
+    suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn>
 }
+
+/** @property backupCodes answered this once */
+class EnrolledSignIn(val token: AuthToken, val backupCodes: List<String>)
 
 /**
  * Contract for authentication API operations.
