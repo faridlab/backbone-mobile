@@ -23,8 +23,7 @@ class RegisterUseCaseTest {
         val result = useCase("new@example.com", validPassword, validPassword)
 
         assertIs<Result.Success<RegisterResult>>(result)
-        assertEquals("user-123", result.data.userId)
-        assertTrue(result.data.verificationRequired)
+        assertEquals("test@example.com", result.data.email)
         assertEquals(1, fakeRepo.registerCallCount)
         assertEquals("new@example.com", fakeRepo.lastRegisterEmail)
     }

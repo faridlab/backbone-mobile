@@ -1,6 +1,7 @@
 package id.startapp.application.usecases.auth
 
 import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -15,25 +16,25 @@ import id.startapp.domain.types.Result
  */
 class FakeAuthRepository : AuthRepository {
 
-    var loginResult: Result<AuthToken> = Result.Success(
-        AuthToken(
-            accessToken = "test-access-token",
-            refreshToken = "test-refresh-token",
-            expiresIn = 3600
+    var loginResult: Result<LoginResult> = Result.Success(
+        LoginResult.SignedIn(
+            AuthToken(
+                accessToken = "test-access-token",
+                refreshToken = "test-refresh-token",
+                expiresIn = 3600
+            )
         )
     )
 
     var registerResult: Result<RegisterResult> = Result.Success(
         RegisterResult(
-            userId = "user-123",
             email = "test@example.com",
-            verificationRequired = true,
-            verificationEmailSent = true
+            message = "Check your inbox"
         )
     )
 
     var verifyEmailResult: Result<VerifyEmailResult> = Result.Success(
-        VerifyEmailResult(userId = "user-123", emailVerified = true)
+        VerifyEmailResult(emailVerified = true)
     )
 
     var logoutResult: Result<Unit> = Result.Success(Unit)
@@ -51,14 +52,14 @@ class FakeAuthRepository : AuthRepository {
     var lastLoginEmail: String? = null
     var lastRegisterEmail: String? = null
 
-    override suspend fun login(email: String, password: String): Result<AuthToken> {
+    override suspend fun login(email: String, password: String): Result<LoginResult> {
         loginCallCount++
         lastLoginEmail = email
         return loginResult
     }
 
     override suspend fun loginWithOAuth(provider: String, token: String): Result<AuthToken> {
-        return loginResult
+        return refreshTokenResult
     }
 
     override suspend fun logout(): Result<Unit> = logoutResult
@@ -94,6 +95,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun requestPasswordReset(email: String): Result<Unit> = requestPasswordResetResult
 
     override suspend fun resetPassword(
+        email: String,
         token: String,
         newPassword: String,
         confirmPassword: String

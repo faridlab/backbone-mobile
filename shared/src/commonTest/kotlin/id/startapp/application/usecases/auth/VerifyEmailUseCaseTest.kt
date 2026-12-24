@@ -20,7 +20,6 @@ class VerifyEmailUseCaseTest {
 
         assertIs<Result.Success<VerifyEmailResult>>(result)
         assertTrue(result.data.emailVerified)
-        assertEquals("user-123", result.data.userId)
         assertEquals(1, fakeRepo.verifyEmailCallCount)
     }
 

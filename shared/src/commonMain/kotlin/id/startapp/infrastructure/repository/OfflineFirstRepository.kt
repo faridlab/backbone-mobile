@@ -1,6 +1,7 @@
 package id.startapp.infrastructure.repository
 
 import id.startapp.core.logging.AppLogger
+import id.startapp.core.usecase.CrudRepository
 import id.startapp.domain.types.Result
 import id.startapp.domain.types.NetworkError
 import id.startapp.infrastructure.cache.inWholeMillisecondsLong
@@ -74,7 +75,7 @@ abstract class OfflineFirstRepository<T>(
     protected val cacheDao: CacheDao,
     protected val connectivityMonitor: ConnectivityMonitor,
     protected val json: Json = Json { ignoreUnknownKeys = true },
-) {
+) : CrudRepository<T> {
     private val logger = AppLogger.withTag("OfflineRepo:$entityType")
 
     // -- Template methods for subclasses --
@@ -117,6 +118,25 @@ abstract class OfflineFirstRepository<T>(
      * ```
      */
     protected open suspend fun deleteFromApi(id: String): Result<Unit>? = null
+
+    /** Optional create extension point, e.g. `= api.create(entity)`. `null` means unsupported. */
+    protected open suspend fun createInApi(entity: T): Result<T>? = null
+
+    /** Optional update extension point, e.g. `= api.update(id, entity)`. `null` means unsupported. */
+    protected open suspend fun updateInApi(id: String, entity: T): Result<T>? = null
+
+    /**
+     * Optional filtered list extension point, e.g.
+     * `= api.getAll(page, limit, sortBy, sortDesc, filters)`. `null` means unsupported: [findAll]
+     * then reports an error rather than returning rows the filters should have left out.
+     */
+    protected open suspend fun fetchFilteredListFromApi(
+        page: Int,
+        limit: Int,
+        sortBy: String,
+        sortDesc: Boolean,
+        filters: Map<String, String>,
+    ): Result<PaginatedApiResponse<T>>? = null
 
     protected abstract fun serializeOne(item: T): String
     protected abstract fun deserializeOne(jsonStr: String): T
@@ -211,8 +231,8 @@ abstract class OfflineFirstRepository<T>(
      *      since `max(metadata.updated_at)` in cache. Merge into the existing
      *      snapshot. Compose deduplicates the emission if nothing changed.
      *  - Cache present + no delta override → return cached as-is, no
-     *      network call. Staleness is bounded by [ttl] and by explicit
-     *      pull-to-refresh / post-mutation `invalidateLists()`.
+     *      network call, while it is younger than [ttl]. Once expired, do a
+     *      full fetch and return the cache only if that fetch fails.
      *  - Empty cache → must full-fetch; the screen has nothing else to show.
      *
      * Critical: this method does NOT fall back to `fetchListAndCache` on every
@@ -289,8 +309,13 @@ abstract class OfflineFirstRepository<T>(
         }
 
         // No delta override available for this repo (or no timestamps in
-        // cache): return cached as-is. Avoid the full-page re-fetch that
-        // would cause flicker on every screen open.
+        // cache), so nothing but the TTL says how old the data may be. Within it,
+        // return cached as-is: a full-page re-fetch would cause flicker on every
+        // screen open. After it, the server has to be asked; fetchListAndCache
+        // falls back to the cached list when that fails.
+        if (cacheDao.getIfValid(cacheKey) == null) {
+            return fetchListAndCache(cacheKey, page, limit, sortBy, sortDesc)
+        }
         return try {
             Result.Success(deserializeList(cached))
         } catch (_: Exception) {
@@ -542,7 +567,7 @@ abstract class OfflineFirstRepository<T>(
      * If the subclass hasn't overridden [deleteFromApi] this returns
      * [NetworkError.UnknownError] without touching the network or cache.
      */
-    suspend fun delete(id: String): Result<Unit> {
+    override suspend fun delete(id: String): Result<Unit> {
         val result = deleteFromApi(id)
             ?: return Result.Error(NetworkError.UnknownError(
                 IllegalStateException(
@@ -554,6 +579,70 @@ abstract class OfflineFirstRepository<T>(
             invalidateLists()
         }
         return result
+    }
+
+    // -- CrudRepository: what the generated use cases, services and view models call --
+
+    override suspend fun findById(id: String): Result<T> = getById(id)
+
+    /**
+     * A page of the list, cache-first. A filtered page has its own cache entry, kept until [ttl]
+     * or the next write.
+     */
+    override suspend fun findAll(
+        page: Int,
+        limit: Int,
+        sortBy: String,
+        sortDesc: Boolean,
+        filters: Map<String, String>,
+    ): Result<PaginatedApiResponse<T>> {
+        if (filters.isEmpty()) return getAll(page, limit, sortBy, sortDesc)
+        val cacheKey = filteredListCacheKey(page, limit, sortBy, sortDesc, filters)
+        return readWithDelta(
+            cacheKey = cacheKey,
+            fullFetch = {
+                val fetched = fetchFilteredListFromApi(page, limit, sortBy, sortDesc, filters)
+                    ?: unsupported("filtered findAll()", "fetchFilteredListFromApi")
+                cacheOrServeStale(cacheKey, fetched)
+            },
+            deltaFetch = { null },
+        )
+    }
+
+    /** Create on the server, then drop the cached lists. Needs a connection. */
+    override suspend fun create(entity: T): Result<T> {
+        val result = createInApi(entity) ?: return unsupported("create()", "createInApi")
+        if (result is Result.Success) invalidateLists()
+        return result
+    }
+
+    /** Update on the server, cache the returned record and drop the cached lists. Needs a connection. */
+    override suspend fun update(id: String, entity: T): Result<T> {
+        val result = updateInApi(id, entity) ?: return unsupported("update()", "updateInApi")
+        if (result is Result.Success) {
+            invalidateLists()
+            cacheOne(id, result.data)
+        }
+        return result
+    }
+
+    private fun unsupported(operation: String, hook: String): Result.Error =
+        Result.Error(NetworkError.UnknownError(
+            IllegalStateException("$operation not supported for $entityType — override $hook")
+        ))
+
+    private fun cacheOrServeStale(
+        cacheKey: String,
+        fetched: Result<PaginatedApiResponse<T>>,
+    ): Result<PaginatedApiResponse<T>> {
+        if (fetched is Result.Success) {
+            try {
+                cacheDao.put(cacheKey, serializeList(fetched.data), ttl.inWholeMillisecondsLong)
+            } catch (_: Exception) { }
+            return fetched
+        }
+        val stale = cacheDao.getAny(cacheKey) ?: return fetched
+        return try { Result.Success(deserializeList(stale.jsonData)) } catch (_: Exception) { fetched }
     }
 
     /**
@@ -638,6 +727,19 @@ abstract class OfflineFirstRepository<T>(
 
     protected fun listCacheKey(page: Int, limit: Int, sortBy: String, sortDesc: Boolean): String =
         "$entityType:list:$page:$limit:$sortBy:$sortDesc"
+
+    // Sorted, so that the same filters given in another order share one entry. The JSON form
+    // quotes names and values, so two different filter sets never share a key.
+    private fun filteredListCacheKey(
+        page: Int,
+        limit: Int,
+        sortBy: String,
+        sortDesc: Boolean,
+        filters: Map<String, String>,
+    ): String {
+        val sorted = filters.entries.sortedBy { it.key }.associate { it.key to JsonPrimitive(it.value) }
+        return "${listCacheKey(page, limit, sortBy, sortDesc)}:${JsonObject(sorted)}"
+    }
 
     private suspend fun fetchByIdAndCache(cacheKey: String, id: String): Result<T> {
         return when (val result = fetchOneFromApi(id)) {

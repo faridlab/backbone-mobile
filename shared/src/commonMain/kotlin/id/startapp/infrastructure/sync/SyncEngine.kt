@@ -7,9 +7,24 @@ import id.startapp.infrastructure.database.dao.OutboxEntry
 import id.startapp.infrastructure.database.dao.SyncHistoryDao
 import id.startapp.infrastructure.events.AppEvent
 import id.startapp.infrastructure.events.AppEventBus
+import id.startapp.infrastructure.network.apiCall
 import id.startapp.infrastructure.storage.KeyValueStorage
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.datetime.Clock
+import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -30,17 +45,62 @@ class SyncEngine(
 ) {
     companion object {
         private const val MAX_RETRIES = 5
-        private const val LAST_SYNC_PREFIX = "last_sync_"
+
+        /** Storage key for the time an entity type was last pulled. */
+        internal fun lastSyncKey(entityType: String): String = "last_sync_$entityType"
     }
+
+    /** Held for a whole sync cycle: two cycles at once would push the same entries twice. */
+    private val cycleLock = Mutex()
+
+    @Volatile
+    private var runningCycle: Job? = null
 
     /**
      * Perform a full sync cycle: push + pull + resolve.
      *
+     * Cycles never overlap. A call made while one is running waits and then runs its own, so
+     * entries queued after the running cycle read the outbox are not left for a later trigger.
+     *
      * @param triggerType Trigger source for history logging
-     * @return Aggregated sync result
+     * @return Aggregated sync result, all zero when [withSyncStopped] stopped the cycle
      */
+    suspend fun performFullSync(triggerType: String = "auto"): SyncResult = cycleLock.withLock {
+        coroutineScope {
+            val cycle = async { runCycle(triggerType) }
+            runningCycle = cycle
+            try {
+                cycle.await()
+            } catch (_: CancellationException) {
+                // Either this caller was cancelled, or only the cycle was.
+                ensureActive()
+                SyncResult(updatedCount = 0, failedCount = 0, timestamp = Clock.System.now().toEpochMilliseconds())
+            } finally {
+                runningCycle = null
+            }
+        }
+    }
+
+    /**
+     * Stop the running sync cycle, then run [block] with no other cycle able to start.
+     *
+     * Runs to the end even when the caller is cancelled.
+     */
+    suspend fun <T> withSyncStopped(block: suspend () -> T): T = withContext(NonCancellable) {
+        // Callers already waiting to sync get the lock before this does, so stop each in turn.
+        while (!cycleLock.tryLock()) {
+            runningCycle?.cancelAndJoin()
+            yield()
+        }
+        try {
+            block()
+        } finally {
+            cycleLock.unlock()
+        }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
-    suspend fun performFullSync(triggerType: String = "auto"): SyncResult {
+    private suspend fun runCycle(triggerType: String): SyncResult {
         val historyId = Uuid.random().toString()
         syncHistoryDao.startSync(historyId, triggerType)
         syncStateHolder.setSyncing(true)
@@ -114,12 +174,22 @@ class SyncEngine(
      */
     @OptIn(ExperimentalUuidApi::class)
     private suspend fun pushOutbox(idMapper: LocalIdMapper): PushPhaseResult {
+        // No other cycle can be sending now, so an entry still marked as syncing was left by a
+        // cycle that never finished, for example because the app was killed.
+        outboxManager.returnSyncingToPending()
+
         val pending = outboxManager.getPending()
+        val waitingForRetry = mutableSetOf<Pair<String, String>>()
         var pushed = 0
         var failed = 0
         var conflicts = 0
 
         for (entry in pending) {
+            // An earlier change to this record is still to be retried; sending this one now
+            // would put them on the server in the wrong order.
+            val record = entry.entityType to entry.entityId
+            if (record in waitingForRetry) continue
+
             // Skip entries that exceeded max retries
             if (entry.retryCount >= MAX_RETRIES) {
                 outboxManager.markFailed(entry.id, "Max retries ($MAX_RETRIES) exceeded")
@@ -139,7 +209,7 @@ class SyncEngine(
             // Resolve entity ID in case it was a local UUID that got mapped
             val resolvedEntityId = idMapper.resolve(entry.entityId)
 
-            when (val result = handler.push(entry.operation, resolvedEntityId, entry.payload)) {
+            when (val result = handler.pushOrError(entry, resolvedEntityId)) {
                 is Result.Success -> {
                     outboxManager.markSynced(entry.id)
                     pushed++
@@ -157,11 +227,40 @@ class SyncEngine(
                         is NetworkError.ConflictError -> conflicts++
                         else -> failed++
                     }
+                    when (result.error) {
+                        // The rest of the queue would fail the same way.
+                        is NetworkError.ConnectivityError -> break
+                        is NetworkError.ServerError,
+                        is NetworkError.TimeoutError -> waitingForRetry += record
+                        else -> Unit
+                    }
                 }
             }
         }
 
         return PushPhaseResult(pushed, failed, conflicts)
+    }
+
+    /**
+     * Send one entry, turning an exception into an error result. An exception that escaped
+     * would end the cycle with the entry back at the head of the queue, and so block every
+     * entry behind it on each sync.
+     */
+    private suspend fun SyncEntityHandler.pushOrError(entry: OutboxEntry, entityId: String): Result<PushResult> {
+        val call = apiCall { push(entry.operation, entityId, entry.payload, idempotencyKey = entry.id) }
+        val result = if (call is Result.Success) call.data else call as Result.Error
+        if (result !is Result.Error) return result
+
+        // apiCall turns cancellation into an ordinary error. A stopped sync says nothing about
+        // the entry, so it must not be marked as failed; the next sync sends it again.
+        currentCoroutineContext().ensureActive()
+
+        // apiCall also reports a request that got no answer in time as a connectivity error. The
+        // server can be reached, so only this entry is in trouble: it has to use up its retries
+        // instead of stopping the queue every time.
+        val cause = result.error.cause
+        val timedOut = cause is HttpRequestTimeoutException || cause is SocketTimeoutException
+        return if (timedOut) Result.Error(NetworkError.TimeoutError(cause)) else result
     }
 
     /**
@@ -190,8 +289,9 @@ class SyncEngine(
                 }
             }
             is NetworkError.ConnectivityError -> {
-                // No network: leave as pending, will retry next cycle
-                outboxManager.incrementRetry(entry.id)
+                // No network: leave as pending, will retry next cycle. Being offline says
+                // nothing about the entry, so it must not use up its retries.
+                outboxManager.returnSyncingToPending()
             }
             is NetworkError.ServerError,
             is NetworkError.TimeoutError -> {
@@ -245,10 +345,14 @@ class SyncEngine(
 
         for (entityType in entityRegistry.getEntityTypes()) {
             val handler = entityRegistry.getHandler(entityType) ?: continue
-            val lastSyncKey = "$LAST_SYNC_PREFIX$entityType"
+            val lastSyncKey = lastSyncKey(entityType)
             val lastSync = keyValueStorage.getLong(lastSyncKey) ?: 0L
 
             try {
+                // Taken before the first page: a record that changes while later pages are being
+                // fetched may be missing from them. The next pull has to cover that time again;
+                // pulling a record twice does no harm.
+                val pullStartedAt = Clock.System.now().toEpochMilliseconds()
                 var page = 1
                 var hasMore = true
                 var pullSucceeded = true
@@ -271,8 +375,7 @@ class SyncEngine(
 
                 // Only update timestamp when all pages fetched successfully
                 if (pullSucceeded) {
-                    val now = Clock.System.now().toEpochMilliseconds()
-                    keyValueStorage.putLong(lastSyncKey, now)
+                    keyValueStorage.putLong(lastSyncKey, pullStartedAt)
                 }
             } catch (e: CancellationException) {
                 throw e

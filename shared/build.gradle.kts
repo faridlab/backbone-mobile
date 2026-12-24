@@ -99,6 +99,7 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.kotest.assertions)
                 implementation(libs.turbine)
+                implementation(libs.ktor.client.mock)
                 // Note: mockk is JVM-only, use it in androidUnitTest only
             }
         }
@@ -151,6 +152,7 @@ kotlin {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotest.assertions)
                 implementation(libs.mockk) // JVM-only
+                implementation(libs.sqldelightJvmDriver) // in-memory database for the sync tests
             }
         }
 

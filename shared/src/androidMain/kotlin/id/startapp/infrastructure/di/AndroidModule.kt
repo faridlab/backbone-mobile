@@ -6,12 +6,12 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import id.startapp.AppDatabase
-import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.createDriverWithContext
 import id.startapp.infrastructure.network.ConnectivityMonitor
 import id.startapp.infrastructure.storage.KeyValueStorage
 import id.startapp.infrastructure.storage.SecureStorage
+import id.startapp.infrastructure.storage.SecureTokenStorage
 import id.startapp.infrastructure.storage.TokenStorage
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
@@ -23,7 +23,7 @@ import org.koin.dsl.module
 actual val platformModule = module {
     // Platform-specific storage implementations
     single<SecureStorage> { AndroidSecureStorage(androidContext()) }
-    single<TokenStorage> { AndroidTokenStorage(get()) }
+    single<TokenStorage> { SecureTokenStorage(get()) }
     single<KeyValueStorage> { AndroidKeyValueStorage(androidContext()) }
 
     // ConnectivityMonitor - requires Android context
@@ -64,16 +64,26 @@ class AndroidSecureStorage(
         )
     }
 
-    override suspend fun storeAccessToken(token: String) {
-        prefs.edit().putString(SecureStorage.KEY_ACCESS_TOKEN, token).apply()
+    override suspend fun storeAccessToken(token: String, lifetime: String) {
+        prefs.edit()
+            .putString(SecureStorage.KEY_ACCESS_TOKEN, token)
+            .putString(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME, lifetime)
+            .apply()
     }
 
     override suspend fun getAccessToken(): String? {
         return prefs.getString(SecureStorage.KEY_ACCESS_TOKEN, null)
     }
 
+    override suspend fun getAccessTokenLifetime(): String? {
+        return prefs.getString(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME, null)
+    }
+
     override suspend fun clearAccessToken() {
-        prefs.edit().remove(SecureStorage.KEY_ACCESS_TOKEN).apply()
+        prefs.edit()
+            .remove(SecureStorage.KEY_ACCESS_TOKEN)
+            .remove(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
+            .apply()
     }
 
     override suspend fun storeRefreshToken(token: String) {
@@ -105,69 +115,6 @@ class AndroidSecureStorage(
 
     override suspend fun clearAll() {
         prefs.edit().clear().apply()
-    }
-}
-
-/**
- * Constants for token storage.
- */
-private object TokenStorageConstants {
-    const val DEFAULT_TOKEN_EXPIRY_SECONDS = 3600L
-}
-
-/**
- * Android implementation of TokenStorage.
- */
-class AndroidTokenStorage(
-    private val secureStorage: SecureStorage
-) : TokenStorage {
-
-    override suspend fun storeToken(token: AuthToken) {
-        secureStorage.storeAccessToken(token.accessToken)
-        secureStorage.storeRefreshToken(token.refreshToken)
-    }
-
-    override suspend fun getToken(): AuthToken? {
-        val accessToken = secureStorage.getAccessToken() ?: return null
-        val refreshToken = secureStorage.getRefreshToken() ?: return null
-        return AuthToken.fromResponse(
-            accessToken = accessToken,
-            refreshToken = refreshToken,
-            expiresIn = TokenStorageConstants.DEFAULT_TOKEN_EXPIRY_SECONDS
-        )
-    }
-
-    override suspend fun getAccessToken(): String? {
-        return secureStorage.getAccessToken()
-    }
-
-    override suspend fun getRefreshToken(): String? {
-        return secureStorage.getRefreshToken()
-    }
-
-    override suspend fun hasToken(): Boolean {
-        return getAccessToken() != null
-    }
-
-    override suspend fun isTokenExpired(): Boolean {
-        return getToken()?.isExpired() ?: true
-    }
-
-    override suspend fun isTokenExpiringSoon(withinSeconds: Long): Boolean {
-        return getToken()?.isExpiringSoon(withinSeconds) ?: true
-    }
-
-    override suspend fun clearToken() {
-        secureStorage.clearAccessToken()
-        secureStorage.clearRefreshToken()
-    }
-
-    override suspend fun getTokenIssuedAt(): Long? {
-        return getToken()?.issuedAt
-    }
-
-    override suspend fun getTokenExpiresAt(): Long? {
-        return getToken()?.expiresAt?.toEpochMilliseconds()?.div(1000)
     }
 }
 

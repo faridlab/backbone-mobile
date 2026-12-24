@@ -1,13 +1,14 @@
 package id.startapp.infrastructure.repository
 
 import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
+import id.startapp.infrastructure.network.DefaultTokenRefreshProvider
 import id.startapp.infrastructure.network.api.AuthApi
-import id.startapp.infrastructure.network.api.UserProviderResponse
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,12 +41,15 @@ class AuthRepositoryImplTest {
     private fun createRepo(
         apiClient: FakeAuthApiClientForRepo = FakeAuthApiClientForRepo(),
         tokenStorage: FakeTokenStorage = FakeTokenStorage(),
-        profileCache: UserProfileCache? = null
+        profileCache: UserProfileCache? = null,
+        clearLocalUserData: suspend () -> Result<Unit> = { Result.Success(Unit) }
     ): Triple<AuthRepositoryImpl, FakeAuthApiClientForRepo, FakeTokenStorage> {
         val repo = AuthRepositoryImpl(
             authApiClient = apiClient,
             tokenStorage = tokenStorage,
-            profileCache = profileCache
+            tokenRefreshProvider = DefaultTokenRefreshProvider(apiClient, tokenStorage),
+            profileCache = profileCache,
+            clearLocalUserData = clearLocalUserData
         )
         return Triple(repo, apiClient, tokenStorage)
     }
@@ -56,12 +60,12 @@ class AuthRepositoryImplTest {
 
     @Test
     fun `login stores token on success`() = runTest {
-        val api = FakeAuthApiClientForRepo(loginResult = Result.Success(testToken))
+        val api = FakeAuthApiClientForRepo(loginResult = Result.Success(LoginResult.SignedIn(testToken)))
         val (repo, _, tokenStorage) = createRepo(apiClient = api)
 
         val result = repo.login("test@example.com", "password")
-        assertIs<Result.Success<AuthToken>>(result)
-        assertEquals("access-123", result.data.accessToken)
+        assertIs<Result.Success<LoginResult>>(result)
+        assertEquals("access-123", assertIs<LoginResult.SignedIn>(result.data).token.accessToken)
         assertEquals(1, tokenStorage.storeCallCount)
         assertNotNull(tokenStorage.storedToken)
     }
@@ -91,6 +95,20 @@ class AuthRepositoryImplTest {
         assertIs<NetworkError.ServerError>(result.error)
     }
 
+    @Test
+    fun `login stores nothing while a second factor is still needed`() = runTest {
+        val api = FakeAuthApiClientForRepo(
+            loginResult = Result.Success(LoginResult.TwoFactorRequired("mfa-token", 300))
+        )
+        val (repo, _, tokenStorage) = createRepo(apiClient = api)
+
+        val result = repo.login("test@example.com", "password")
+
+        assertIs<Result.Success<LoginResult>>(result)
+        assertIs<LoginResult.TwoFactorRequired>(result.data)
+        assertNull(tokenStorage.storedToken)
+    }
+
     // ========================
     // logout
     // ========================
@@ -104,6 +122,16 @@ class AuthRepositoryImplTest {
         assertIs<Result.Success<Unit>>(result)
         assertEquals(1, tokenStorage.clearCallCount)
         assertNull(tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `logout tells the server which session to revoke`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo, api, _) = createRepo(tokenStorage = tokenStorage)
+
+        repo.logout()
+
+        assertEquals("refresh-456", api.loggedOutRefreshToken)
     }
 
     @Test
@@ -128,6 +156,38 @@ class AuthRepositoryImplTest {
 
         val result = repo.logout()
         assertIs<Result.Success<Unit>>(result) // Always succeeds
+        assertNull(tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `logout clears local user data whether or not the API call works`() = runTest {
+        for (apiThrows in listOf(false, true)) {
+            var clearCount = 0
+            val (repo) = createRepo(
+                apiClient = FakeAuthApiClientForRepo(logoutThrows = apiThrows),
+                // The API is called only when there is a refresh token to revoke
+                tokenStorage = FakeTokenStorage().apply { storedToken = testToken },
+                clearLocalUserData = {
+                    clearCount++
+                    Result.Success(Unit)
+                },
+            )
+
+            repo.logout()
+
+            assertEquals(1, clearCount)
+        }
+    }
+
+    @Test
+    fun `logout reports local user data it could not clear but still removes the token`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo) = createRepo(
+            tokenStorage = tokenStorage,
+            clearLocalUserData = { Result.Error(NetworkError.DatabaseError()) },
+        )
+
+        assertIs<Result.Error>(repo.logout())
         assertNull(tokenStorage.storedToken)
     }
 
@@ -158,7 +218,7 @@ class AuthRepositoryImplTest {
     }
 
     @Test
-    fun `refreshToken clears token on failure`() = runTest {
+    fun `refreshToken clears token when the server refuses it`() = runTest {
         val api = FakeAuthApiClientForRepo(
             refreshResult = Result.Error(NetworkError.Unauthorized())
         )
@@ -168,6 +228,16 @@ class AuthRepositoryImplTest {
         val result = repo.refreshToken()
         assertIs<Result.Error>(result)
         assertNull(tokenStorage.storedToken) // Cleared
+    }
+
+    @Test
+    fun `refreshToken keeps the session when the server cannot be reached`() = runTest {
+        val api = FakeAuthApiClientForRepo(refreshResult = Result.Error(NetworkError.ConnectivityError()))
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo, _, _) = createRepo(apiClient = api, tokenStorage = tokenStorage)
+
+        assertIs<Result.Error>(repo.refreshToken())
+        assertEquals(testToken, tokenStorage.storedToken)
     }
 
     // ========================
@@ -275,6 +345,13 @@ class AuthRepositoryImplTest {
         assertTrue(repo.isAuthenticated())
     }
 
+    @Test
+    fun `isAuthenticated stays true when only the access token has expired`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken.copy(issuedAt = 0) }
+        val (repo, _, _) = createRepo(tokenStorage = tokenStorage)
+        assertTrue(repo.isAuthenticated())
+    }
+
     // ========================
     // register / verifyEmail (delegation tests)
     // ========================
@@ -282,22 +359,20 @@ class AuthRepositoryImplTest {
     @Test
     fun `register delegates to API client`() = runTest {
         val registerResult = RegisterResult(
-            userId = "new-user",
             email = "new@example.com",
-            verificationRequired = true,
-            verificationEmailSent = true
+            message = "Check your inbox"
         )
         val api = FakeAuthApiClientForRepo(registerResult = Result.Success(registerResult))
         val (repo, _, _) = createRepo(apiClient = api)
 
         val result = repo.register("new@example.com", "Pass123@", "Pass123@")
         assertIs<Result.Success<RegisterResult>>(result)
-        assertEquals("new-user", result.data.userId)
+        assertEquals(registerResult, result.data)
     }
 
     @Test
     fun `verifyEmail delegates to API client`() = runTest {
-        val verifyResult = VerifyEmailResult(userId = "user-123", emailVerified = true)
+        val verifyResult = VerifyEmailResult(emailVerified = true)
         val api = FakeAuthApiClientForRepo(verifyEmailResult = Result.Success(verifyResult))
         val (repo, _, _) = createRepo(apiClient = api)
 
@@ -314,14 +389,14 @@ class AuthRepositoryImplTest {
  * allowing [AuthRepositoryImpl] to be tested without Ktor/HTTP.
  */
 class FakeAuthApiClientForRepo(
-    var loginResult: Result<AuthToken> = Result.Success(
-        AuthToken("test-access", "test-refresh", 3600)
+    var loginResult: Result<LoginResult> = Result.Success(
+        LoginResult.SignedIn(AuthToken("test-access", "test-refresh", 3600))
     ),
     var registerResult: Result<RegisterResult> = Result.Success(
-        RegisterResult("user-1", "test@example.com", true, true)
+        RegisterResult("test@example.com", "Check your inbox")
     ),
     var verifyEmailResult: Result<VerifyEmailResult> = Result.Success(
-        VerifyEmailResult("user-1", true)
+        VerifyEmailResult(true)
     ),
     var refreshResult: Result<AuthToken> = Result.Success(
         AuthToken("refreshed-access", "refreshed-refresh", 3600)
@@ -330,8 +405,9 @@ class FakeAuthApiClientForRepo(
     var logoutThrows: Boolean = false
 ) : AuthApi {
     var getCurrentUserCallCount = 0
+    var loggedOutRefreshToken: String? = null
 
-    override suspend fun login(email: String, password: String): Result<AuthToken> = loginResult
+    override suspend fun login(email: String, password: String): Result<LoginResult> = loginResult
 
     override suspend fun register(email: String, password: String, confirmPassword: String): Result<RegisterResult> = registerResult
 
@@ -346,14 +422,13 @@ class FakeAuthApiClientForRepo(
         return getCurrentUserResult
     }
 
-    override suspend fun getUserProvider(): Result<UserProviderResponse?> = Result.Success(null)
-
-    override suspend fun logout(): Result<Unit> {
+    override suspend fun logout(refreshToken: String): Result<Unit> {
         if (logoutThrows) throw RuntimeException("Network error")
+        loggedOutRefreshToken = refreshToken
         return Result.Success(Unit)
     }
 
     override suspend fun requestPasswordReset(email: String): Result<Unit> = Result.Success(Unit)
 
-    override suspend fun resetPassword(token: String, newPassword: String, confirmPassword: String): Result<Unit> = Result.Success(Unit)
+    override suspend fun resetPassword(email: String, token: String, newPassword: String, confirmPassword: String): Result<Unit> = Result.Success(Unit)
 }

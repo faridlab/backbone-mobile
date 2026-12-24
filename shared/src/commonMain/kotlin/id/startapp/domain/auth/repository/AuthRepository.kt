@@ -1,6 +1,7 @@
 package id.startapp.domain.auth.repository
 
 import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -19,9 +20,9 @@ interface AuthRepository {
      *
      * @param email User's email address
      * @param password User's password
-     * @return Result containing AuthToken on success
+     * @return Result containing the session, or the second step the account asks for
      */
-    suspend fun login(email: String, password: String): Result<AuthToken>
+    suspend fun login(email: String, password: String): Result<LoginResult>
 
     /**
      * Authenticate a user with OAuth provider.
@@ -56,9 +57,9 @@ interface AuthRepository {
     suspend fun getCurrentUser(): Result<User>
 
     /**
-     * Check if a user is currently authenticated.
+     * Check if a user is currently signed in.
      *
-     * @return true if user has a valid token
+     * @return true if a session is stored, also when its access token is due for a refresh
      */
     suspend fun isAuthenticated(): Boolean
 
@@ -118,12 +119,14 @@ interface AuthRepository {
     /**
      * Reset password with a token.
      *
+     * @param email The address the token was mailed to
      * @param token Password reset token
      * @param newPassword New password
      * @param confirmPassword Password confirmation (must match newPassword)
      * @return Result indicating success or failure
      */
     suspend fun resetPassword(
+        email: String,
         token: String,
         newPassword: String,
         confirmPassword: String

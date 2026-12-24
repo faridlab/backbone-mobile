@@ -17,12 +17,14 @@ class ResetPasswordUseCase(
     /**
      * Execute the reset password use case.
      *
+     * @param email The address the code was mailed to
      * @param token The 6-digit OTP code from email
      * @param newPassword The new password
      * @param confirmPassword Password confirmation (must match newPassword)
      * @return Result indicating success or failure
      */
     suspend operator fun invoke(
+        email: String,
         token: String,
         newPassword: String,
         confirmPassword: String
@@ -48,6 +50,6 @@ class ResetPasswordUseCase(
                 NetworkError.ValidationError(mapOf("confirmPassword" to "Passwords do not match"))
             )
         }
-        return authRepository.resetPassword(token, newPassword, confirmPassword)
+        return authRepository.resetPassword(email, token, newPassword, confirmPassword)
     }
 }

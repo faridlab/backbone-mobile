@@ -43,7 +43,7 @@ id.startapp
 │   └── validators/        FieldValidators, PasswordValidator
 │
 ├── domain/                business contracts (no Ktor, no Android)
-│   ├── auth/entity/       AuthToken, User, RegisterResult, VerifyEmailResult
+│   ├── auth/entity/       AuthToken, User, LoginResult, RegisterResult, VerifyEmailResult
 │   ├── auth/repository/   AuthRepository interface
 │   ├── demo/              Todo sample — remove when you add a real module
 │   └── types/             Result, NetworkError

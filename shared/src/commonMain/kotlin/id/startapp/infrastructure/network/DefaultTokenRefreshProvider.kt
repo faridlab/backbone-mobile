@@ -3,7 +3,7 @@ package id.startapp.infrastructure.network
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
-import id.startapp.infrastructure.network.api.AuthApiClient
+import id.startapp.infrastructure.network.api.AuthApi
 import id.startapp.infrastructure.storage.TokenStorage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Default token refresh implementation (Phase 9D — token rotation dedup).
  *
- * Uses a dedicated unauthenticated [AuthApiClient] to avoid recursion
+ * Uses a dedicated unauthenticated [AuthApi] client to avoid recursion
  * (the authenticated client calls this provider on 401, so the refresh
  * call must NOT go through the authenticated client).
  *
@@ -20,42 +20,38 @@ import kotlinx.coroutines.sync.withLock
  * A [Mutex] serialises all concurrent refresh attempts so that N simultaneous
  * 401 responses trigger exactly ONE network call to the refresh endpoint:
  *
- * 1. Coroutine A acquires the mutex — token is expired — calls the refresh API.
+ * 1. Coroutine A acquires the mutex — its token is still the stored one — calls the refresh API.
  * 2. Coroutines B, C, … block on `withLock`.
  * 3. A stores the new token and releases the mutex.
- * 4. B acquires the mutex — double-check: token is now valid — returns early.
+ * 4. B acquires the mutex — double-check: the stored token is no longer the one that failed — returns it.
  * 5. C acquires the mutex — same — returns the already-refreshed token.
  *
- * The double-check on entry (`current.isValid`) is the critical dedup step.
- * Without it, each waiting coroutine would fire its own refresh call.
+ * The double-check on entry is the critical dedup step. It compares tokens instead of asking whether
+ * the stored one has expired, because the server can refuse a token that still looks valid here
+ * (revoked, or a device clock that runs behind).
  */
 class DefaultTokenRefreshProvider(
-    private val refreshApiClient: AuthApiClient,
+    private val refreshApiClient: AuthApi,
     private val tokenStorage: TokenStorage,
 ) : TokenRefreshProvider {
 
     private val refreshMutex = Mutex()
 
-    override suspend fun refreshToken(): Result<AuthToken> = refreshMutex.withLock {
-        // Double-check: another coroutine may have already refreshed while we waited
-        // for the mutex. If the token is now valid, skip the network call entirely.
+    override suspend fun refreshToken(failedAccessToken: String?): Result<AuthToken> = refreshMutex.withLock {
         val current = tokenStorage.getToken()
-        if (current != null && current.isValid) {
+        if (current != null && current.accessToken != failedAccessToken) {
             return@withLock Result.Success(current)
         }
 
         val refreshToken = tokenStorage.getRefreshToken()
             ?: return@withLock Result.Error(NetworkError.Unauthorized())
 
-        when (val result = refreshApiClient.refreshToken(refreshToken)) {
-            is Result.Success -> {
-                tokenStorage.storeToken(result.data)
-                result
-            }
-            is Result.Error -> {
-                try { tokenStorage.clearToken() } catch (_: Exception) {}
-                result
-            }
+        val result = refreshApiClient.refreshToken(refreshToken)
+        when {
+            result is Result.Success -> tokenStorage.storeToken(result.data)
+            // Offline, a timeout or a server fault says nothing about the session, so it is kept.
+            result is Result.Error && result.error is NetworkError.Unauthorized -> tokenStorage.clearToken()
         }
+        result
     }
 }

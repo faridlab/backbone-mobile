@@ -32,7 +32,7 @@ Your business module adds its own module and passes it via `initKoin { modules(c
 [`HttpClientFactory`](../shared/src/commonMain/kotlin/id/startapp/infrastructure/network/HttpClientFactory.kt) creates Ktor clients. Two variants:
 
 - **Unauthenticated** (`get(named("unauthenticated"))`) — used only by the refresh-token flow to avoid recursion.
-- **Authenticated** (`get(named("authenticated"))`) — installs a token interceptor that attaches `Authorization: Bearer …`, retries once on 401 by invoking `TokenRefreshProvider`, and broadcasts session-invalid events via `AppEventBus`.
+- **Authenticated** (`get(named("authenticated"))`) — installs a token interceptor that attaches `Authorization: Bearer …`, retries once on 401 by invoking `TokenRefreshProvider`, and broadcasts `SessionExpired` via `AppEventBus` once the refresh endpoint refuses the session (400 or 401). Offline or a 5xx during the refresh keeps the session. Debug logs redact the `Authorization` header and leave out `/auth/*` requests.
 
 `BuildConfig.API_BASE_URL` is the base URL. Override per-environment via `local.properties` (see [GETTING_STARTED.md](GETTING_STARTED.md)).
 
@@ -77,6 +77,10 @@ Offline-first pattern, driven by three pieces:
 1. **`OutboxManager`** — when a mutation happens while offline, it's added to `SyncOutboxQueries` instead of being sent. When connectivity returns, `SyncEngine` drains it.
 2. **`SyncEngine`** — wakes on connectivity change or timer, dispatches each outbox row to the `SyncHandler` registered for that entity type via `SyncEntityRegistry`.
 3. **`SyncEntityRegistry`** — an empty registry in the skeleton. Modules call `register(MyEntitySyncHandler(...))` at startup.
+
+Entries go out most urgent first (lowest priority number), but changes to one record always keep their order. Each push carries a key that stays the same when the entry is sent again: override the `push(..., idempotencyKey)` overload in your handler and send the key as the `Idempotency-Key` header, or a lost response can make the server apply a change twice.
+
+`LocalUserData.clear()` deletes the entity cache, the outbox, the recorded conflicts and the last pull times. Logout calls it, so **changes that were not sent yet are lost at logout**. Sync or warn the user first if your app must keep them. Tables a module adds are not covered.
 
 `SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS uses the app lifecycle hooks from `Main_ios.kt`.
 

@@ -24,6 +24,24 @@ interface SyncEntityHandler {
     suspend fun push(operation: String, entityId: String, payload: String): Result<PushResult>
 
     /**
+     * Push a single outbox entry, with a key that lets the server recognise a repeat.
+     *
+     * [idempotencyKey] stays the same every time one outbox entry is sent. When a response is
+     * lost, or the app is killed before it arrives, the entry is sent again; a handler that
+     * passes the key as the `Idempotency-Key` header stops the server applying it twice.
+     *
+     * The sync engine calls this overload. The default drops the key and calls the
+     * three-argument [push], so handlers written before the key existed keep working,
+     * without protection against repeats, until they override this one.
+     */
+    suspend fun push(
+        operation: String,
+        entityId: String,
+        payload: String,
+        idempotencyKey: String,
+    ): Result<PushResult> = push(operation, entityId, payload)
+
+    /**
      * Pull changes from server since a given timestamp.
      *
      * @param sinceMs Epoch millis of last sync

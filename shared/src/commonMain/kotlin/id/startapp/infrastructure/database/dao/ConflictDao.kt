@@ -110,6 +110,13 @@ class ConflictDao {
     fun deleteOldResolved(olderThanMs: Long) {
         queries.deleteOldResolved(olderThanMs)
     }
+
+    /**
+     * Delete every conflict, including unresolved ones (logout).
+     */
+    fun deleteAll() {
+        queries.deleteAll()
+    }
 }
 
 /**

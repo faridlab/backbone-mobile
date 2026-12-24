@@ -12,13 +12,14 @@ interface SecureStorage {
     companion object {
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"
+        const val KEY_ACCESS_TOKEN_LIFETIME = "access_token_lifetime"
         const val KEY_OAUTH_PREFIX = "oauth_"
     }
 
     /**
-     * Store the JWT access token.
+     * Store the JWT access token together with its lifetime, as encoded by [SecureTokenStorage].
      */
-    suspend fun storeAccessToken(token: String)
+    suspend fun storeAccessToken(token: String, lifetime: String)
 
     /**
      * Get the stored JWT access token.
@@ -26,7 +27,12 @@ interface SecureStorage {
     suspend fun getAccessToken(): String?
 
     /**
-     * Clear the stored access token.
+     * Get the lifetime of the stored access token.
+     */
+    suspend fun getAccessTokenLifetime(): String?
+
+    /**
+     * Clear the stored access token and its lifetime.
      */
     suspend fun clearAccessToken()
 

@@ -1,22 +1,20 @@
 package id.startapp.infrastructure.network.api
 
 import id.startapp.domain.auth.entity.AuthToken
+import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.UserRole
 import id.startapp.domain.auth.entity.VerifyEmailResult
-import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.ApiConfig
 import id.startapp.infrastructure.network.apiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
-import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,35 +31,15 @@ class AuthApiClient(
      *
      * @param email User's email
      * @param password User's password
-     * @return Result containing AuthToken on success
+     * @return Result containing the session, or the second step the account asks for
      */
-    override suspend fun login(email: String, password: String): Result<AuthToken> {
+    override suspend fun login(email: String, password: String): Result<LoginResult> {
         return apiCall {
             val response = httpClient.post(ApiConfig.Auth.LOGIN) {
-                setBody(
-                    FormDataContent(
-                        Parameters.build {
-                            append("email", email)
-                            append("password", password)
-                        }
-                    )
-                )
+                contentType(ContentType.Application.Json)
+                setBody(LoginRequestDto(email = email, password = password))
             }
-            // Try to parse as LoginResponse first (success case)
-            val loginResponse = try {
-                response.body<LoginResponse>()
-            } catch (e: Exception) {
-                // If that fails, try to parse as error response
-                val errorResponse = response.body<LoginErrorResponse>()
-                if (!errorResponse.success) {
-                    val errorMessage = errorResponse.error?.message
-                        ?: errorResponse.message
-                        ?: "Invalid email or password"
-                    throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-                }
-                throw NetworkError.UnknownError(e)
-            }
-            loginResponse.toAuthToken()
+            response.body<LoginResponse>().toLoginResult()
         }
     }
 
@@ -97,13 +75,7 @@ class AuthApiClient(
                     )
                 )
             }
-            val wrapper = response.body<ApiResponseWrapper<RegisterResponseDto>>()
-            if (wrapper.success && wrapper.data != null && wrapper.data.success) {
-                wrapper.data.toDomain()
-            } else {
-                val errorMessage = wrapper.extractRegisterErrorMessage("Registration failed")
-                throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-            }
+            RegisterResult(email = email, message = response.body<MessageResponse>().message)
         }
     }
 
@@ -119,22 +91,17 @@ class AuthApiClient(
         verificationToken: String
     ): Result<VerifyEmailResult> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.VERIFY_EMAIL) {
+            httpClient.post(ApiConfig.Auth.VERIFY_EMAIL) {
                 contentType(ContentType.Application.Json)
                 setBody(
                     VerifyEmailRequestDto(
                         email = email,
-                        verificationToken = verificationToken
+                        code = verificationToken
                     )
                 )
             }
-            val wrapper = response.body<ApiResponseWrapper<VerifyEmailResponseDto>>()
-            if (wrapper.success && wrapper.data != null && wrapper.data.success) {
-                wrapper.data.toDomain()
-            } else {
-                val errorMessage = wrapper.extractErrorMessageWithData("Email verification failed")
-                throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-            }
+            // The answer is only a message; any refusal has already been turned into an error.
+            VerifyEmailResult(emailVerified = true)
         }
     }
 
@@ -146,19 +113,13 @@ class AuthApiClient(
      */
     override suspend fun resendVerification(email: String): Result<Unit> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.RESEND_VERIFICATION) {
+            httpClient.post(ApiConfig.Auth.RESEND_VERIFICATION) {
                 contentType(ContentType.Application.Json)
                 setBody(
                     ResendVerificationRequestDto(email = email)
                 )
             }
-            val wrapper = response.body<ApiResponseWrapper<ResendVerificationResponseDto>>()
-            if (wrapper.success && wrapper.data != null && wrapper.data.success) {
-                Unit
-            } else {
-                val errorMessage = wrapper.extractErrorMessageWithData("Failed to resend verification email")
-                throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-            }
+            Unit
         }
     }
 
@@ -171,13 +132,8 @@ class AuthApiClient(
     override suspend fun refreshToken(refreshToken: String): Result<AuthToken> {
         return apiCall {
             val response = httpClient.post(ApiConfig.Auth.REFRESH) {
-                setBody(
-                    FormDataContent(
-                        Parameters.build {
-                            append("refresh_token", refreshToken)
-                        }
-                    )
-                )
+                contentType(ContentType.Application.Json)
+                setBody(RefreshTokenRequestDto(refreshToken = refreshToken))
             }
             response.body<LoginResponse>().toAuthToken()
         }
@@ -196,30 +152,17 @@ class AuthApiClient(
     }
 
     /**
-     * Check if the authenticated user has a provider.
-     *
-     * Returns user provider info if exists, null otherwise.
-     * Null means user needs to complete owner onboarding.
-     *
-     * @return Result containing UserProviderResponse? (null = no provider)
-     */
-    override suspend fun getUserProvider(): Result<UserProviderResponse?> {
-        return apiCall {
-            val response = httpClient.get(ApiConfig.Auth.USER_PROVIDER)
-            response.body<ApiResponseWrapper<UserProviderResponseDto?>>()
-        }.map { wrapper ->
-            wrapper.data?.toDomain()
-        }
-    }
-
-    /**
      * Logout the current user.
      *
+     * @param refreshToken The refresh token whose owner's sessions the server revokes
      * @return Result indicating success or failure
      */
-    override suspend fun logout(): Result<Unit> {
+    override suspend fun logout(refreshToken: String): Result<Unit> {
         return apiCall {
-            httpClient.post(ApiConfig.Auth.LOGOUT)
+            httpClient.post(ApiConfig.Auth.LOGOUT) {
+                contentType(ContentType.Application.Json)
+                setBody(RefreshTokenRequestDto(refreshToken = refreshToken))
+            }
             Unit
         }
     }
@@ -234,118 +177,59 @@ class AuthApiClient(
      */
     override suspend fun requestPasswordReset(email: String): Result<Unit> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.FORGOT_PASSWORD) {
+            httpClient.post(ApiConfig.Auth.FORGOT_PASSWORD) {
                 contentType(ContentType.Application.Json)
                 setBody(ForgotPasswordRequestDto(email = email))
             }
-            val wrapper = response.body<ApiResponseWrapper<ForgotPasswordResponseDto>>()
-            if (wrapper.success && wrapper.data != null && wrapper.data.success) {
-                Unit
-            } else {
-                val errorMessage = wrapper.extractErrorMessageWithData("Failed to send reset email")
-                throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-            }
+            Unit
         }
     }
 
     /**
      * Reset password with OTP token and new password.
      *
+     * @param email The address the code was mailed to; the backend redeems the code only for it
      * @param token The 6-digit OTP code from email
      * @param newPassword The new password
      * @param confirmPassword Password confirmation
      * @return Result indicating success or failure
      */
     override suspend fun resetPassword(
+        email: String,
         token: String,
         newPassword: String,
         confirmPassword: String
     ): Result<Unit> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.RESET_PASSWORD) {
+            httpClient.post(ApiConfig.Auth.RESET_PASSWORD) {
                 contentType(ContentType.Application.Json)
                 setBody(
                     ResetPasswordRequestDto(
+                        email = email,
                         token = token,
                         newPassword = newPassword,
                         confirmPassword = confirmPassword
                     )
                 )
             }
-            val wrapper = response.body<ApiResponseWrapper<ResetPasswordResponseDto>>()
-            if (wrapper.success && wrapper.data != null && wrapper.data.success) {
-                Unit
-            } else {
-                val errorMessage = wrapper.extractErrorMessageWithData("Password reset failed")
-                throw NetworkError.ValidationError(mapOf("general" to errorMessage))
-            }
+            Unit
         }
     }
 }
 
-// ── Backend API Response Wrapper ─────────────────────────────────────────────
-
-/**
- * Common interface for response DTOs that have a message field.
- * Allows extraction of error messages from typed response data.
- */
-internal interface MessageResponse {
-    val message: String
-}
-
-/**
- * Generic wrapper for backend ApiResponse<T> envelope.
- * Backend wraps all responses in {success, data, error, timestamp}.
- */
-@Serializable
-internal data class ApiResponseWrapper<T>(
-    val success: Boolean,
-    val data: T? = null,
-    val error: ApiErrorWrapper? = null,
-    val timestamp: String? = null
-)
-
-@Serializable
-internal data class ApiErrorWrapper(
-    val code: String? = null,
-    val message: String? = null
-)
-
-// ── Extension Functions ────────────────────────────────────────────────────────
-
-/**
- * Extract error message from ApiResponseWrapper.
- * Provides a consistent fallback pattern for error handling.
- *
- * @param default The default message if no error message is found
- * @return The error message to display to the user
- */
-private fun <T> ApiResponseWrapper<T>.extractErrorMessage(default: String): String {
-    return error?.message ?: default
-}
-
-/**
- * Extract error message from ApiResponseWrapper with message response support.
- * Used when the data type implements MessageResponse interface.
- *
- * @param default The default message if no error message is found
- * @return The error message to display to the user
- */
-private fun <T : MessageResponse> ApiResponseWrapper<T>.extractErrorMessageWithData(default: String): String {
-    return data?.message?.takeIf { it.isNotEmpty() } ?: error?.message ?: default
-}
-
-/**
- * Extract error message specifically from RegisterResponseDto which has errors array.
- */
-private fun ApiResponseWrapper<RegisterResponseDto>.extractRegisterErrorMessage(default: String): String {
-    return data?.message?.takeIf { it.isNotEmpty() }
-        ?: data?.errors?.firstOrNull()
-        ?: error?.message
-        ?: default
-}
-
 // ── Request DTOs ─────────────────────────────────────────────────────────────
+
+@Serializable
+private data class LoginRequestDto(
+    val email: String,
+    val password: String
+)
+
+@Serializable
+private data class RefreshTokenRequestDto(
+    @SerialName("refresh_token")
+    val refreshToken: String
+)
 
 @Serializable
 private data class RegisterRequestDto(
@@ -364,8 +248,7 @@ private data class RegisterRequestDto(
 @Serializable
 private data class VerifyEmailRequestDto(
     val email: String,
-    @SerialName("verification_token")
-    val verificationToken: String
+    val code: String
 )
 
 @Serializable
@@ -380,6 +263,7 @@ private data class ForgotPasswordRequestDto(
 
 @Serializable
 private data class ResetPasswordRequestDto(
+    val email: String,
     val token: String,
     @SerialName("new_password")
     val newPassword: String,
@@ -390,97 +274,39 @@ private data class ResetPasswordRequestDto(
 // ── Response DTOs ────────────────────────────────────────────────────────────
 
 @Serializable
-internal data class RegisterResponseDto(
-    val success: Boolean,
-    @SerialName("user_id")
-    val userId: String? = null,
-    override val message: String = "",
-    @SerialName("verification_required")
-    val verificationRequired: Boolean = false,
-    @SerialName("verification_email_sent")
-    val verificationEmailSent: Boolean = false,
-    val email: String? = null,
-    val errors: List<String> = emptyList()
-) : MessageResponse {
-    fun toDomain(): RegisterResult = RegisterResult(
-        userId = userId,
-        email = email ?: "",
-        verificationRequired = verificationRequired,
-        verificationEmailSent = verificationEmailSent
-    )
-}
+private data class MessageResponse(
+    val message: String
+)
 
-@Serializable
-internal data class VerifyEmailResponseDto(
-    val success: Boolean,
-    override val message: String = "",
-    @SerialName("user_id")
-    val userId: String? = null,
-    @SerialName("email_verified")
-    val emailVerified: Boolean = false
-) : MessageResponse {
-    fun toDomain(): VerifyEmailResult = VerifyEmailResult(
-        userId = userId,
-        emailVerified = emailVerified
-    )
-}
-
-@Serializable
-internal data class ResendVerificationResponseDto(
-    val success: Boolean,
-    override val message: String = "",
-    @SerialName("email_sent")
-    val emailSent: Boolean = false,
-    @SerialName("cooldown_minutes")
-    val cooldownMinutes: Int? = null
-) : MessageResponse
-
-@Serializable
-internal data class ForgotPasswordResponseDto(
-    val success: Boolean,
-    override val message: String = ""
-) : MessageResponse
-
-@Serializable
-internal data class ResetPasswordResponseDto(
-    val success: Boolean,
-    override val message: String = "",
-    @SerialName("password_changed")
-    val passwordChanged: Boolean = false
-) : MessageResponse
-
-// ── Login Error Response DTO ────────────────────────────────────────────────
-
-@Serializable
-internal data class LoginErrorResponse(
-    val success: Boolean,
-    override val message: String = "",
-    val error: LoginErrorDetail? = null
-) : MessageResponse {
-    @Serializable
-    data class LoginErrorDetail(
-        val category: String? = null,
-        val code: Int? = null,
-        val message: String? = null
-    )
-}
-
-// ── Existing Response Models (Login/User) ────────────────────────────────────
-
+/**
+ * Answer of login and refresh: the tokens, or for an account with two-factor sign-in
+ * `mfa_required` and an `mfa_token` instead of them.
+ */
 @Serializable
 private data class LoginResponse(
     @SerialName("access_token")
-    val accessToken: String,
+    val accessToken: String? = null,
     @SerialName("refresh_token")
-    val refreshToken: String,
+    val refreshToken: String? = null,
     @SerialName("expires_in")
     val expiresIn: Long,
     @SerialName("token_type")
-    val tokenType: String = "Bearer"
+    val tokenType: String = "Bearer",
+    @SerialName("mfa_required")
+    val mfaRequired: Boolean = false,
+    @SerialName("mfa_token")
+    val mfaToken: String? = null
 ) {
+    fun toLoginResult(): LoginResult =
+        if (mfaRequired && mfaToken != null) {
+            LoginResult.TwoFactorRequired(mfaToken = mfaToken, expiresIn = expiresIn)
+        } else {
+            LoginResult.SignedIn(toAuthToken())
+        }
+
     fun toAuthToken(): AuthToken = AuthToken.fromResponse(
-        accessToken = accessToken,
-        refreshToken = refreshToken,
+        accessToken = requireNotNull(accessToken) { "The answer carries no access token" },
+        refreshToken = requireNotNull(refreshToken) { "The answer carries no refresh token" },
         expiresIn = expiresIn,
         tokenType = tokenType
     )
@@ -519,59 +345,3 @@ private data class UserResponse(
         )
     }
 }
-
-// ── User Provider Response DTOs ─────────────────────────────────────────────
-
-/**
- * Response DTO for checking if user has a provider.
- * Returns provider info if exists, null if user needs onboarding.
- */
-@Serializable
-internal data class UserProviderResponseDto(
-    @SerialName("provider_id")
-    val providerId: String? = null,
-    @SerialName("provider_code")
-    val providerCode: String? = null,
-    @SerialName("business_name")
-    val businessName: String? = null,
-    @SerialName("has_outlet")
-    val hasOutlet: Boolean = false,
-    @SerialName("outlet_count")
-    val outletCount: Int = 0,
-    @SerialName("outlet_id")
-    val outletId: String? = null
-) {
-    fun toDomain(): UserProviderResponse? {
-        // If provider_id is null, user has no provider
-        if (providerId == null) return null
-
-        return UserProviderResponse(
-            providerId = providerId,
-            providerCode = providerCode ?: "",
-            businessName = businessName ?: "",
-            hasOutlet = hasOutlet,
-            outletCount = outletCount,
-            outletId = outletId
-        )
-    }
-}
-
-/**
- * Domain model for user provider response.
- * Contains the user's provider information if it exists.
- */
-@Serializable
-data class UserProviderResponse(
-    @SerialName("provider_id")
-    val providerId: String,
-    @SerialName("provider_code")
-    val providerCode: String,
-    @SerialName("business_name")
-    val businessName: String,
-    @SerialName("has_outlet")
-    val hasOutlet: Boolean,
-    @SerialName("outlet_count")
-    val outletCount: Int,
-    @SerialName("outlet_id")
-    val outletId: String? = null
-)
