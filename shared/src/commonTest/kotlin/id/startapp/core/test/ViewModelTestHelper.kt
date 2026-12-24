@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
 
 /**
  * Test helpers for [BaseViewModel] subclasses.
@@ -56,15 +55,15 @@ object ViewModelTestHelper {
      * Returns the list of states emitted (including intermediate ones).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun <S : UiState, I : UiIntent, E : UiEffect> TestScope.collectStates(
+    suspend fun <S : UiState, I : UiIntent, E : UiEffect> TestScope.collectStates(
         viewModel: BaseViewModel<S, I, E>,
         block: suspend () -> Unit,
     ): List<S> {
         val states = mutableListOf<S>()
-        val job = launch(UnconfinedTestDispatcher()) {
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.state.toList(states)
         }
-        runTest { block() }
+        block()
         job.cancel()
         return states
     }
@@ -73,15 +72,15 @@ object ViewModelTestHelper {
      * Collect effect emissions produced while [block] runs.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun <S : UiState, I : UiIntent, Eff : UiEffect> TestScope.collectEffects(
+    suspend fun <S : UiState, I : UiIntent, Eff : UiEffect> TestScope.collectEffects(
         viewModel: BaseViewModel<S, I, Eff>,
         block: suspend () -> Unit,
     ): List<Eff> {
         val effects = mutableListOf<Eff>()
-        val job = launch(UnconfinedTestDispatcher()) {
-            viewModel.effects.toList(effects)
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effect.toList(effects)
         }
-        runTest { block() }
+        block()
         job.cancel()
         return effects
     }

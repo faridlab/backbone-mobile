@@ -113,14 +113,10 @@ fun Throwable.isRetryable(): Boolean {
 fun calculateBackoff(attempt: Int, config: RetryConfig): Duration {
     if (attempt == 0) return Duration.ZERO
 
-    // Step 1: Calculate exponential backoff
     val baseDelay = calculateExponentialDelay(attempt, config)
 
-    // Step 2: Apply maximum delay cap
-    val cappedDelay = minOf(baseDelay, config.maxDelay)
-
-    // Step 3: Add jitter to prevent thundering herd
-    return applyJitter(cappedDelay)
+    // Cap again after the jitter, which can push a capped delay back over the maximum
+    return minOf(applyJitter(minOf(baseDelay, config.maxDelay)), config.maxDelay)
 }
 
 /**
@@ -168,11 +164,13 @@ suspend fun <T> retryWithBackoff(
     block: suspend () -> T
 ): RetryResult<T> {
     var lastError: Throwable? = null
+    var attemptsMade = 0
 
     for (attempt in 0 until config.maxAttempts) {
+        attemptsMade = attempt + 1
         try {
             val result = block()
-            return RetryResult.Success(result, attempts = attempt + 1)
+            return RetryResult.Success(result, attempts = attemptsMade)
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Don't retry on cancellation - propagate immediately
             throw e
@@ -191,7 +189,7 @@ suspend fun <T> retryWithBackoff(
     }
 
     @Suppress("UNCHECKED_CAST")
-    return RetryResult.Failure<T>(lastError!!, attempts = config.maxAttempts)
+    return RetryResult.Failure<T>(lastError!!, attempts = attemptsMade)
 }
 
 /**
