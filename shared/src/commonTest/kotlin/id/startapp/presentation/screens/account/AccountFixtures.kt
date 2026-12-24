@@ -14,11 +14,13 @@ fun accountDependencies(
     shell: AppShell = AppShell(),
     words: Words = Words(FakeKeyValueStorage()),
     appearance: Appearance = Appearance(FakeKeyValueStorage()),
+    twoFactorViewModel: (() -> TwoFactorViewModel)? = null,
 ) = AccountDependencies(
     shell = shell,
     words = words,
     appearance = appearance,
     syncViewModel = { SyncTestBed().syncViewModel() },
     changePasswordViewModel = { ChangePasswordViewModel(ChangePasswordUseCase(FakeAuthRepository())) },
+    twoFactorViewModel = twoFactorViewModel,
     version = "1.2.3",
 )

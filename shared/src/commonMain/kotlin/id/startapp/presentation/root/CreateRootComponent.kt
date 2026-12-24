@@ -9,6 +9,7 @@ import id.startapp.infrastructure.events.AppEventBus
 import id.startapp.infrastructure.network.ConnectivityMonitor
 import id.startapp.infrastructure.network.BuildConfig
 import id.startapp.infrastructure.network.ConnectivityStatus
+import id.startapp.infrastructure.network.api.TwoFactorApiClient
 import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.OutboxManager
 import id.startapp.infrastructure.sync.SyncStateHolder
@@ -16,6 +17,7 @@ import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.account.ChangePasswordViewModel
 import id.startapp.presentation.screens.account.SyncViewModel
+import id.startapp.presentation.screens.account.TwoFactorViewModel
 import id.startapp.presentation.screens.auth.authDependencies
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.inbox.InboxViewModel
@@ -25,6 +27,7 @@ import id.startapp.presentation.screens.onboarding.Onboarding
 import id.startapp.presentation.shell.AppShell
 import kotlinx.coroutines.flow.map
 import org.koin.core.Koin
+import org.koin.core.qualifier.named
 import org.koin.mp.KoinPlatform
 
 /**
@@ -97,5 +100,11 @@ private fun accountDependencies(koin: Koin, shell: AppShell) = AccountDependenci
         )
     },
     changePasswordViewModel = { ChangePasswordViewModel(koin.get()) },
+    twoFactorViewModel = shell.account.twoFactorPath?.let { path ->
+        {
+            val baseUrl = "${BuildConfig.API_BASE_URL}/${path.trim('/')}"
+            TwoFactorViewModel(TwoFactorApiClient(koin.get(named("authenticated")), baseUrl))
+        }
+    },
     version = BuildConfig.VERSION_NAME,
 )
