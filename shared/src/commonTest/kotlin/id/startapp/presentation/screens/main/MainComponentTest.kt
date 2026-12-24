@@ -346,6 +346,19 @@ class MainComponentTest {
     }
 
     @Test
+    fun `two product tabs each keep their open record`() {
+        grant(listOf("*"))
+        val host = Host(secondTab = true)
+        host.main.select(NOTES)
+        host.notes.openDetail("1")
+
+        host.main.select(Config.Product("other"))
+        host.main.select(NOTES)
+
+        assertEquals(2, host.notes.depth)
+    }
+
+    @Test
     fun `back closes the top full screen before what is open in the tab`() {
         grant(listOf("*"))
         val host = Host()

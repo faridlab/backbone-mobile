@@ -5,7 +5,6 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.active
-import com.arkivanov.decompose.router.stack.bringToFront
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.navigate
 import com.arkivanov.decompose.router.stack.pop
@@ -200,7 +199,8 @@ class MainComponent(
     }
 
     fun select(tab: Config) {
-        navigation.bringToFront(tab)
+        // Not bringToFront, which also drops the other configurations of the same class: the other product tabs.
+        navigation.navigate { tabs -> tabs - tab + tab }
         if (tab == Config.Inbox) inbox?.onIntent(InboxIntent.Refresh)
     }
 
