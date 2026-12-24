@@ -12,6 +12,7 @@ the `metaphor add module ... --to backbone` generator lands (or by hand).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, package layout, MVI, offline-first
 - [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) — DI, HTTP, DB, storage, sync, monitoring, push, feature flags
 - [docs/ADDING_A_MODULE.md](docs/ADDING_A_MODULE.md) — how to add a business bounded context
+- [docs/CRUD_SCREENS.md](docs/CRUD_SCREENS.md) — list, detail and form screens for a registered entity
 - [docs/TESTING.md](docs/TESTING.md) — test source sets, recipes, CI
 
 ## Run
