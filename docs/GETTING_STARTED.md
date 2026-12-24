@@ -7,7 +7,7 @@
 | JDK                     | 17         | Temurin/Adoptium recommended. Kotlin 2.x targets 17.     |
 | Android Studio          | Hedgehog+  | Bundles the SDK; Ladybug+ if you want Compose previews.  |
 | Android SDK             | API 35     | `compileSdk = 35`, `minSdk = 24`.                        |
-| Xcode                   | 15+        | Only if you target iOS.                                  |
+| Xcode                   | 26.4       | Only if you target iOS.                                  |
 | Kotlin                  | handled by Gradle | Don't install globally — wrapper pins the version. |
 
 macOS with Apple Silicon is the reference environment; Linux and Intel Macs work for Android-only builds.
@@ -55,23 +55,48 @@ The APK output is `android/build/outputs/apk/debug/android-debug.apk`. The debug
 
 ## Run on iOS
 
-The skeleton does not ship an `ios/iosApp.xcodeproj`. You bring your own project that links against the KMP-produced `shared.framework`:
+Needs a Mac with Apple silicon, Xcode 26.4 and JDK 17. Intel simulators are not supported, and the app runs on iOS 16 or newer.
+
+### From Xcode
+
+Open `ios/iosApp.xcodeproj`, choose the `iosApp` scheme and an iPhone simulator, and press Run. A build phase runs Gradle to produce the shared framework, so there is nothing to build beforehand. Simulator builds need no signing team. To run on a device, pick your team under *Signing & Capabilities*.
+
+If the Gradle phase cannot find Java, install a JDK that `/usr/libexec/java_home -v 17` lists, or set `org.gradle.java.home`.
+
+### From the command line
 
 ```bash
-# Build the framework for the iOS Simulator (Apple Silicon)
-./gradlew :shared:iosSimulatorArm64MainBinaries
+xcrun simctl list devices available            # pick a simulator name
+xcrun simctl boot "iPhone 17"
 
-# The framework lands at:
-#   shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework
+xcodebuild -project ios/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build/ios build
+
+xcrun simctl install booted build/ios/Build/Products/Debug-iphonesimulator/iosApp.app
+xcrun simctl launch --console-pty booted id.startapp
+open -a Simulator
 ```
 
-Create an Xcode app project and add `shared.framework` to Framework Search Paths + Linked Frameworks. The Swift stubs under `ios/iosApp/` (`AppDelegate.swift`, `KeychainHelper.swift`, `Info.plist`) can be copied into the new project as a starting point.
+Set the `GRADLE_FLAGS` build setting or environment variable to pass extra arguments to the Gradle run inside the build.
 
-> Known carry-over: `:shared:compileKotlinIosSimulatorArm64` currently fails — see the *Known carry-over issues* section in [../README.md](../README.md). Add `@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)` to the three offending iOS files when you wire up iOS support.
+`CODE_SIGNING_ALLOWED=NO` is fine for checking that the app compiles, as CI does. Do not run such a build: leave signing at its default so that the simulator gives the app its Keychain.
+
+### API address
+
+Debug builds call `http://localhost:3000`, which from the simulator is your Mac. To use another address, create `ios/Configuration/Local.xcconfig` (ignored by git):
+
+```
+// "//" starts a comment in this file format, hence the /$()/ in the URL.
+API_BASE_URL = http:/$()/192.168.1.50:3000
+```
+
+or pass it to one build: `xcodebuild ... API_BASE_URL=http://192.168.1.50:3000`. Plain HTTP is allowed to the local network only; any other server needs HTTPS.
+
+A Release build has no default: it stops until `API_BASE_URL` is an `https://` address. `Local.xcconfig` applies to both configurations, so write `API_BASE_URL[config=Debug] = ...` there if the address is only for Debug.
 
 ## Override configuration
 
-Values are resolved in this order (later wins):
+On Android, values are resolved in this order, later ones winning. iOS reads `ios/Configuration` instead, see [API address](#api-address).
 
 1. Defaults in `android/build.gradle.kts` (debug builds only)
 2. `local.properties` (developer overrides, gitignored)

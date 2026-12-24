@@ -1,0 +1,5 @@
+// Settings of the Release configuration.
+// There is no default API address: the build stops until API_BASE_URL is an https:// address,
+// given on the xcodebuild command line or in Local.xcconfig.
+
+#include? "Local.xcconfig"

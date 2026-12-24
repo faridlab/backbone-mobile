@@ -45,8 +45,14 @@ kotlin {
 
     // iOS targets. The simulator on Intel Macs (iosX64) is left out because Compose
     // Multiplatform stopped publishing for it after 1.10.
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "shared"
+            // Static, as Compose Multiplatform recommends: nothing to embed or sign, and a
+            // faster launch. The app target links SQLite itself.
+            isStatic = true
+        }
+    }
 
     // Source sets
     sourceSets {

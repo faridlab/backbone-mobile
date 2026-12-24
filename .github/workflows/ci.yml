@@ -3,12 +3,14 @@
 # The three jobs run side by side, so a failure names the part that broke:
 #   checks   static analysis, unit tests and the generated-file size limit
 #   android  the debug APK still builds
-#   ios      the shared code compiles for iOS and passes the same unit tests there
+#   ios      the shared code passes the same unit tests on iOS, and the app builds for the simulator
 #
 # Run the same thing locally:
 #   ./gradlew :shared:detekt :shared:testDebugUnitTest :shared:checkGeneratedFileSizes
 #   ./gradlew :android:assembleDebug
 #   ./gradlew :shared:iosSimulatorArm64Test      (Mac with Apple silicon only)
+#   xcodebuild -project ios/iosApp.xcodeproj -scheme iosApp \
+#     -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
 name: ci
 
@@ -98,3 +100,9 @@ jobs:
 
       - name: Test on the iOS simulator
         run: ./gradlew $GRADLE_FLAGS :shared:iosSimulatorArm64Test
+
+      # Gradle runs inside the Xcode build and takes its arguments from GRADLE_FLAGS above.
+      - name: Build the app for the simulator
+        run: >-
+          xcodebuild -project ios/iosApp.xcodeproj -scheme iosApp -configuration Debug
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
