@@ -3,6 +3,7 @@ package id.startapp.presentation.resource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,7 @@ internal fun <E : Any, F : Any, FE, FF> ResourceFormScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val loadError = state.loadError
             when {
                 state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))

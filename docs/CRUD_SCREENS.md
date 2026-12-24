@@ -74,6 +74,9 @@ koin.get<ResourceRegistry>().registerBuckets(koin.get(), koin.get(), koin.get())
 
 ## Show the screens
 
+Home lists every registered resource the user may read and opens its screens, so there is nothing
+more to write. To open them from another place:
+
 ```kotlin
 val component = ResourceComponent(componentContext, registry.find("bucket")!!, can, onClose = { /* leave */ })
 // in Compose

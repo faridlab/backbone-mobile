@@ -60,7 +60,7 @@ internal fun <E : Any, F : Any> ResourceListScreen(
                 onRefresh = { viewModel.onIntent(CrudListIntent.Refresh) },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                ListBody(component, viewModel, state)
+                ListBody(component, viewModel, state, isSearching = query.isNotBlank())
             }
         }
     }
@@ -71,6 +71,7 @@ private fun <E : Any, F : Any> ListBody(
     component: ResourceComponent<E, F>,
     viewModel: ResourceListViewModel<E>,
     state: CrudListState<E>,
+    isSearching: Boolean,
 ) {
     val error = state.error
     when {
@@ -86,7 +87,7 @@ private fun <E : Any, F : Any> ListBody(
                             onRetry = { viewModel.onIntent(CrudListIntent.Load) },
                         )
                     } else {
-                        EmptyState(message = "Nothing here yet")
+                        EmptyState(message = if (isSearching) "No matches" else "Nothing here yet")
                     }
                 }
             }

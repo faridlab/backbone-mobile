@@ -103,7 +103,7 @@ class ProductListScreenTest {
 
     @Test fun showsProducts() {
         composeRule.setContent {
-            AppTheme {
+            BackboneTheme {
                 ProductListScreen(products = listOf(Product(id = "1", name = "Hat", priceCents = 100, categoryId = "c1")))
             }
         }

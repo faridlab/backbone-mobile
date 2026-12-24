@@ -9,12 +9,12 @@ import com.arkivanov.decompose.extensions.compose.stack.Children
 import id.startapp.presentation.screens.home.HomeScreen
 import id.startapp.presentation.screens.login.LoginScreen
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
-import id.startapp.presentation.ui.theme.AppTheme
+import id.startapp.presentation.ui.theme.BackboneTheme
 
 /** The whole user interface, shared by every platform. */
 @Composable
 fun App(root: RootComponent) {
-    AppTheme {
+    BackboneTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Children(stack = root.stack) { created ->
                 when (val child = created.instance) {
