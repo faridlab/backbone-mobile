@@ -1,13 +1,15 @@
 # Checks every pull request, and main after each merge.
 #
-# The three jobs run side by side, so a failure names the part that broke:
+# The jobs run side by side, so a failure names the part that broke:
 #   checks   static analysis, unit tests and the generated-file size limit
 #   android  the debug APK still builds
+#   codegen  code from the schema generator still compiles against the app and its tests pass
 #   ios      the shared code passes the same unit tests on iOS, and the app builds for the simulator
 #
 # Run the same thing locally:
 #   ./gradlew :shared:detekt :shared:testDebugUnitTest :shared:checkGeneratedFileSizes
 #   ./gradlew :android:assembleDebug
+#   scripts/check-generated-code.sh              (needs the metaphor-schema binary)
 #   ./gradlew :shared:iosSimulatorArm64Test      (Mac with Apple silicon only)
 #   xcodebuild -project ios/iosApp.xcodeproj -scheme iosApp \
 #     -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
@@ -72,6 +74,32 @@ jobs:
 
       - name: Build the debug APK
         run: ./gradlew $GRADLE_FLAGS :android:assembleDebug
+
+  codegen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      # The newest generator, so that a change on either side that breaks the other shows here.
+      - name: Build the schema generator
+        run: >-
+          cargo install --git https://github.com/faridlab/metaphor-plugin-schema
+          --branch main --root "$RUNNER_TEMP/generator"
+
+      - name: Generate, compile and test
+        env:
+          METAPHOR_SCHEMA: ${{ runner.temp }}/generator/bin/metaphor-schema
+        run: scripts/check-generated-code.sh $GRADLE_FLAGS
 
   ios:
     runs-on: macos-26

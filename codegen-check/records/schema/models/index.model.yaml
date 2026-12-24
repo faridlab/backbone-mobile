@@ -1,0 +1,14 @@
+module: records
+version: 1
+
+config:
+  kotlin:
+    nested_types: true
+
+shared_types:
+  Timestamps:
+    created_at: datetime
+    updated_at: datetime
+
+imports:
+  - records.model.yaml

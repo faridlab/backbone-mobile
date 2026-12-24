@@ -1,0 +1,52 @@
+types:
+  - name: Size
+    fields:
+      width: float64
+      unit_name: string?
+      state: RecordState
+
+enums:
+  # Values that are not Kotlin names, or become the same name.
+  - name: RecordKind
+    variants: ["plain", "two words", "with-dash", "iPhone", "Home", "home", "", "1", "a.b", "say \"x\"", "$amount", "string", "companion", "RecordKind", "unrecognized"]
+  - name: RecordState
+    variants: [open, done]
+
+models:
+  - name: Record
+    fields:
+      id: { type: uuid, attributes: ["@id"] }
+      title: string
+      note: string?
+      contact: email?
+      link: url?
+      count: int32
+      total: int64
+      ratio: float64
+      amount: decimal
+      active: bool
+      due_on: date
+      starts_at: time
+      wait: duration?
+      seen_at: datetime?
+      extra: json?
+      blob: bytes?
+      tags: string[]
+      states: RecordState[]
+      kind: RecordKind
+      state: RecordState?
+      size: Size
+      other_sizes: Size[]?
+      first_step: Step
+    soft_delete: true
+
+  # Integer keys.
+  - name: Level
+    fields:
+      id: { type: int64, attributes: ["@id"] }
+      name: string
+
+  - name: Step
+    fields:
+      id: { type: int32, attributes: ["@id"] }
+      name: string

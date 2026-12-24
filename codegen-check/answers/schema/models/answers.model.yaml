@@ -1,0 +1,40 @@
+types:
+  - name: Heading
+    fields:
+      title: string
+      sub_title: string?
+
+  - name: Node
+    fields:
+      name: string
+      children: Node[]
+
+  - name: Line
+    fields:
+      heading: Heading
+      made_at: datetime?
+      marks: Mark[]?
+      state: LineState
+
+enums:
+  - name: LineState
+    variants: [ready, on_hold]
+
+models:
+  - name: Summary
+    fields:
+      heading: Heading?
+      lines: Line[]
+      tree: Node
+      first_record: Entry?
+      records: Entry[]
+
+  - name: Entry
+    fields:
+      id: uuid
+      name: string
+
+  - name: Mark
+    fields:
+      at: date
+      amount: int64
