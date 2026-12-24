@@ -19,14 +19,14 @@ class AppDelegateBridge: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         // Initialize Koin DI
-        Main_iosKt.initKoinIOS(sentryDsn: "")
+        Main_iosKt.doInitKoinIOS(sentryDsn: "")
         return true
     }
 
     func application(
         _ application: UIApplication,
         continue userActivity: NSUserActivity,
-        restorationHandler: @escaping ([UIUserActivityRestoring]) -> Void
+        restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
     ) -> Bool {
         // Handle universal links if needed
         return true
@@ -53,7 +53,8 @@ class AppDelegateBridge: NSObject, UIApplicationDelegate {
 struct ContentView: View {
     var body: some View {
         ComposeView()
-            .ignoresSafeArea(.keyboard)
+            // Compose draws edge to edge and handles the insets itself, as on Android.
+            .ignoresSafeArea()
             .onOpenURL { url in
                 // Handle incoming URLs (OAuth callbacks, etc.)
                 if url.scheme == "mobileapp" && url.host == "oauth_redirect" {

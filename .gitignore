@@ -8,3 +8,7 @@ android/build/
 */build/
 android/google-services.json
 .claude/
+
+# Xcode
+xcuserdata/
+ios/Configuration/Local.xcconfig
