@@ -76,6 +76,10 @@ kotlin {
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
 
+                // Remote images
+                implementation(libs.coil.compose)
+                implementation(libs.coil.network.ktor3)
+
                 // Decompose
                 implementation(libs.decompose)
                 implementation(libs.decompose.compose)
@@ -159,6 +163,10 @@ kotlin {
 
         val iosTest by creating {
             dependsOn(commonTest)
+            dependencies {
+                // Runs composables without a device; on Android this needs one, so only here.
+                implementation(libs.compose.ui.test)
+            }
             iosArm64Test.dependsOn(this)
             iosSimulatorArm64Test.dependsOn(this)
         }

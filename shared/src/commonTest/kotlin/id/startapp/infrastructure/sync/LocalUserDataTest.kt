@@ -42,6 +42,26 @@ class LocalUserDataTest {
     }
 
     @Test
+    fun `clear deletes the cached pictures`() = runTest {
+        var cleared = 0
+        bed.clearImages = { cleared++ }
+
+        assertIs<Result.Success<Unit>>(bed.localUserData.clear())
+
+        assertEquals(1, cleared)
+    }
+
+    @Test
+    fun `clear reports pictures it could not delete and still empties the database`() = runTest {
+        bed.clearImages = { error("disk") }
+        bed.cacheDao.put("notes:item:1", "{}", ttlMs = 60_000)
+
+        assertIs<Result.Error>(bed.localUserData.clear())
+
+        assertNull(bed.cacheDao.getAny("notes:item:1"))
+    }
+
+    @Test
     fun `what clear would lose includes failed and conflicting changes`() {
         bed.queue("pending")
         bed.queue("failed")
