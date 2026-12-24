@@ -1,11 +1,11 @@
 package id.startapp.infrastructure.di
 
-import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.createDriver
 import id.startapp.infrastructure.network.ConnectivityMonitor
 import id.startapp.infrastructure.storage.KeyValueStorage
 import id.startapp.infrastructure.storage.SecureStorage
+import id.startapp.infrastructure.storage.SecureTokenStorage
 import id.startapp.infrastructure.storage.TokenStorage
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -19,7 +19,7 @@ import platform.Foundation.NSUserDefaults
 actual val platformModule: Module = module {
     // Platform-specific storage implementations
     single<SecureStorage> { IOSSecureStorage() }
-    single<TokenStorage> { IOSTokenStorage(get()) }
+    single<TokenStorage> { SecureTokenStorage(get()) }
     single<KeyValueStorage> { IOSKeyValueStorage() }
 
     // ConnectivityMonitor
@@ -65,16 +65,22 @@ class IOSSecureStorage : SecureStorage {
         return KeychainHelper.delete(key)
     }
 
-    override suspend fun storeAccessToken(token: String) {
+    override suspend fun storeAccessToken(token: String, lifetime: String) {
         setKeychainValue(SecureStorage.KEY_ACCESS_TOKEN, token)
+        setKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME, lifetime)
     }
 
     override suspend fun getAccessToken(): String? {
         return getKeychainValue(SecureStorage.KEY_ACCESS_TOKEN)
     }
 
+    override suspend fun getAccessTokenLifetime(): String? {
+        return getKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
+    }
+
     override suspend fun clearAccessToken() {
         deleteKeychainValue(SecureStorage.KEY_ACCESS_TOKEN)
+        deleteKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
     }
 
     override suspend fun storeRefreshToken(token: String) {
@@ -121,51 +127,6 @@ private object KeychainHelper {
     external fun get(key: String): String?
     external fun delete(key: String): Boolean
     external fun clearAll(): Boolean
-}
-
-/**
- * Constants for token storage on iOS.
- */
-private object IOSTokenStorageConstants {
-    const val DEFAULT_TOKEN_EXPIRY_SECONDS = 3600L
-}
-
-/**
- * iOS implementation of TokenStorage.
- */
-class IOSTokenStorage(
-    private val secureStorage: SecureStorage
-) : TokenStorage {
-
-    override suspend fun storeToken(token: AuthToken) {
-        secureStorage.storeAccessToken(token.accessToken)
-        secureStorage.storeRefreshToken(token.refreshToken)
-    }
-
-    override suspend fun getToken(): AuthToken? {
-        val accessToken = secureStorage.getAccessToken() ?: return null
-        val refreshToken = secureStorage.getRefreshToken() ?: return null
-        return AuthToken.fromResponse(
-            accessToken = accessToken,
-            refreshToken = refreshToken,
-            expiresIn = IOSTokenStorageConstants.DEFAULT_TOKEN_EXPIRY_SECONDS
-        )
-    }
-
-    override suspend fun getAccessToken(): String? = secureStorage.getAccessToken()
-    override suspend fun getRefreshToken(): String? = secureStorage.getRefreshToken()
-    override suspend fun hasToken(): Boolean = getAccessToken() != null
-
-    override suspend fun isTokenExpired(): Boolean = getToken()?.isExpired() ?: true
-    override suspend fun isTokenExpiringSoon(withinSeconds: Long): Boolean = getToken()?.isExpiringSoon(withinSeconds) ?: true
-
-    override suspend fun clearToken() {
-        secureStorage.clearAccessToken()
-        secureStorage.clearRefreshToken()
-    }
-
-    override suspend fun getTokenIssuedAt(): Long? = getToken()?.issuedAt
-    override suspend fun getTokenExpiresAt(): Long? = getToken()?.expiresAt?.toEpochMilliseconds()?.div(1000)
 }
 
 /**
