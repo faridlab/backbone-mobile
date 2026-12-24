@@ -96,7 +96,7 @@ words.add(Language.Indonesian, mapOf("bucket.title" to "Wadah", "home.title" to 
 - A view model keeps a key, or a `Phrase` when there are placeholders, never translated text, so
   that open screens follow a change of language. A server's message is kept and shown as sent.
 - `words.choose(Language.Indonesian)` changes the language at once and saves it; `choose(null)`
-  follows the device again. `words.choice` holds the saved choice. No screen offers this yet.
+  follows the device again. `words.choice` holds the saved choice. The Account tab offers it.
 - A skeleton word goes into both built-in files; `WordsTest` fails when their keys or
   placeholders differ.
 

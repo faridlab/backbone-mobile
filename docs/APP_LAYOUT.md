@@ -30,8 +30,19 @@ read, so anything else is reached from there.
   the back buttons of the top bars only. A tab that shows a resource has such a button on its list,
   which returns to Home.
 - A banner shows while the device is offline.
-- Account shows the name and email of the cached profile, and signs out. A warning comes first
-  while changes are unsent.
+- Account is a list: the profile, appearance, language, sync, the product's sections, about and
+  signing out. A screen opened from it stays open like any other tab's.
+
+## Account
+
+| Part | What it does |
+|---|---|
+| Profile | Name, email and the product's rows. Read only. Without a profile from the service it says so |
+| Appearance | Follow the device, light or dark; saved on the device |
+| Language | Follow the device, English or Indonesian; saved on the device |
+| Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
+| About | The brand's name, the app's version and the product's links |
+| Sign out | A warning comes first while changes are unsent |
 
 ## Adding to the app
 
@@ -40,7 +51,8 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs and the intro pages.
+`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages and
+what Account shows of the product's.
 
 This gives a registered resource called `bucket` a tab of its own:
 
@@ -71,3 +83,28 @@ The resource has to be registered before the first screen is shown, as
 For a screen that is not a resource, give `screen` a `ScreenOpener` that builds a component on the
 context it receives and returns its `ScreenContent`. A tab with a `permission` is hidden from a
 user without it; this only hides it, and the server still decides.
+
+### Account
+
+`AccountContent` adds rows about the user, sections that open screens of the product's, and links
+under About. It can also leave out the appearance or language choice; what was saved before still
+applies.
+
+```kotlin
+AppShell(
+    account = AccountContent(
+        profileRows = { user -> listOf(ProfileRow("profile.username", user.username)) },
+        settings = listOf(
+            SettingsSection(
+                title = "support.title",
+                items = listOf(SettingsItem(id = "help", label = "help.title", screen = helpScreen)),
+            ),
+        ),
+        aboutLinks = listOf(AboutLink(label = "about.terms", url = "https://example.com/terms")),
+    ),
+)
+```
+
+A settings item's `screen` is a `ScreenOpener`, as a tab's is; its `onClose` returns to Account. Its
+id is kept in the saved navigation state. An item with a `permission` is hidden from a user without
+it, and a section with no item left is not shown. The labels are words, added as for a tab.

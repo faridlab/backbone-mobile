@@ -30,4 +30,13 @@ class AppShellTest {
     fun `two tabs with one id are refused`() {
         assertFailsWith<IllegalArgumentException> { AppShell(tabs = listOf(tab("a"), tab("a"))) }
     }
+
+    @Test
+    fun `two settings items with one id are refused`() {
+        val item = SettingsItem("a", "A", ScreenOpener { _, _, _, _ -> error("not opened") })
+
+        assertFailsWith<IllegalArgumentException> {
+            AccountContent(settings = listOf(SettingsSection("One", listOf(item)), SettingsSection("Two", listOf(item))))
+        }
+    }
 }

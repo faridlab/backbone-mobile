@@ -10,6 +10,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import id.startapp.presentation.screens.account.AccountComponent
+import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.home.HomeComponent
 import id.startapp.presentation.screens.home.HomeResources
@@ -32,6 +33,7 @@ class MainDependencies(
     val tabs: List<AppTab>,
     val viewModel: () -> MainViewModel,
     val accountViewModel: () -> AccountViewModel,
+    val account: AccountDependencies,
 )
 
 /**
@@ -45,7 +47,7 @@ class MainComponent(
     private val dependencies: MainDependencies,
     val isOnline: Flow<Boolean>,
     onSignedOut: (problem: String?) -> Unit,
-    context: CoroutineContext,
+    private val context: CoroutineContext,
 ) : ComponentContext by componentContext {
 
     @Serializable
@@ -108,7 +110,9 @@ class MainComponent(
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Home -> Child.Home(HomeComponent(childContext, viewModel, dependencies.home))
         is Config.Product -> product(config.id, childContext)
-        Config.Account -> Child.Account(AccountComponent(childContext, viewModel, account))
+        Config.Account -> Child.Account(
+            AccountComponent(childContext, viewModel, account, dependencies.account, context),
+        )
     }
 
     private fun product(id: String, childContext: ComponentContext): Child {

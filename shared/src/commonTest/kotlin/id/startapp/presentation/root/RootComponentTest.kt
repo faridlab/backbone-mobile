@@ -16,6 +16,9 @@ import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.account.AccountIntent
 import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.account.accountDependencies
+import id.startapp.presentation.appearance.Appearance
+import id.startapp.presentation.appearance.ThemeMode
 import id.startapp.presentation.screens.auth.AuthComponent
 import id.startapp.presentation.screens.auth.AuthDependencies
 import id.startapp.presentation.screens.home.HomeResources
@@ -68,6 +71,8 @@ class RootComponentTest {
 
     private val storage = FakeKeyValueStorage()
 
+    private val appearance = Appearance(storage)
+
     private fun root(signedIn: Boolean, pages: List<OnboardingPage> = emptyList()): RootComponent {
         val root = RootComponent(
             componentContext = DefaultComponentContext(lifecycle),
@@ -97,11 +102,13 @@ class RootComponentTest {
                     accountViewModel = {
                         AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
                     },
+                    account = accountDependencies(appearance = appearance),
                 ),
                 isOnline = online,
                 requestSync = { syncRequests++ },
             ),
             words = Words(FakeKeyValueStorage()),
+            appearance = appearance,
             context = Dispatchers.Unconfined,
         )
         lifecycle.resume()
@@ -129,6 +136,15 @@ class RootComponentTest {
         main.select(MainComponent.Config.Account)
         assertIs<MainComponent.Child.Account>(main.stack.value.active.instance)
             .component.viewModel.onIntent(AccountIntent.SignOut)
+    }
+
+    @Test
+    fun `the saved appearance is read before the first screen`() = runTest {
+        storage.putString("appearance", "dark")
+
+        root(signedIn = true)
+
+        assertEquals(ThemeMode.Dark, appearance.choice.value)
     }
 
     @Test

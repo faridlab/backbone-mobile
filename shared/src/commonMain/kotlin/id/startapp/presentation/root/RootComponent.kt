@@ -10,6 +10,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnStart
 import com.arkivanov.essenty.lifecycle.doOnStop
 import id.startapp.infrastructure.events.AppEvent
+import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.screens.auth.AuthComponent
 import id.startapp.presentation.screens.auth.AuthDependencies
 import id.startapp.presentation.screens.main.MainComponent
@@ -53,6 +54,8 @@ class RootComponent(
     private val dependencies: RootDependencies,
     /** The words every screen shows; its saved language is read before leaving Splash. */
     val words: Words,
+    /** Light or dark; read before leaving Splash, and nothing is drawn until it is known. */
+    val appearance: Appearance,
     val brand: Brand = Brand(),
     private val context: CoroutineContext = Dispatchers.Main.immediate,
 ) : ComponentContext by componentContext {
@@ -106,6 +109,7 @@ class RootComponent(
     private suspend fun leaveSplash() {
         // Before leaving Splash, so that no screen shows in another language first.
         words.load()
+        appearance.load()
         val signedIn = dependencies.isSignedIn()
         // The pages introduce the app before signing in, so someone signed in is past them.
         if (signedIn) dependencies.onboarding.markSeen()
