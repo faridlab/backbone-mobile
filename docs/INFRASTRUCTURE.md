@@ -20,7 +20,7 @@ fun initKoin(config: KoinAppDeclaration = {}) {
 |---------------------|-------------------------------------------------------------------|
 | `platformModule`    | `SqlDriver`, `SecureStorage`, `TokenStorage`, `KeyValueStorage`, `ConnectivityMonitor` (expect/actual) |
 | `storageModule`     | `FeatureFlagManager`, `NoOpRemoteConfigProvider`                  |
-| `databaseModule`    | DAOs, `OutboxManager`, `SyncEngine`, `SyncEntityRegistry`, `SyncWorker`, `VersionTracker`, `CryptoProvider`, `CacheEncryptor`, `BiometricAuthManager`, `MediaCacheManager`, `SyncStateHolder` |
+| `databaseModule`    | DAOs, `OutboxManager`, `SyncEngine`, `SyncEntityRegistry`, `SyncWorker`, `VersionTracker`, `CryptoProvider`, `RecordCipher`, `BiometricAuthManager`, `MediaCacheManager`, `SyncStateHolder` |
 | `networkModule`     | `HttpClientFactory`, `InMemoryCache`, `AppEventBus`, two `HttpClient` instances (`named("authenticated")`, `named("unauthenticated")`), `AuthApiClient` + `AuthApi` binding, `TokenRefreshProvider`, `PushTokenApiClient` |
 | `repositoryModule`  | `UserProfileCache`, `AuthRepositoryImpl` bound to `AuthRepository`, `TodoRepositoryImpl` bound to `TodoRepository` |
 | `useCaseModule`     | The nine auth use cases (`LoginUseCase` etc.)                     |
@@ -142,4 +142,8 @@ Define flags in [`FeatureFlag.kt`](../shared/src/commonMain/kotlin/id/startapp/i
 
 ## Crypto
 
-`CryptoProvider` (expect/actual) exposes platform keystores. `CacheEncryptor` uses it to wrap sensitive fields before they land in `CacheDao`. By default, only auth-related data is encrypted — modules opt in per-entity.
+`CryptoProvider` (expect/actual) encrypts with a key held in the platform keystore. `RecordCipher` uses it inside `CacheDao`, `OutboxDao` and `ConflictDao`, so every cached record, unsent change and conflict copy is encrypted, whatever its type.
+
+- **Encryption fails:** the DAO throws and stores nothing. A record is then simply not cached, and queuing a change reports the error.
+- **Decryption fails:** a cached record counts as a cache miss. An unsent change is retried on later syncs and then marked as failed. If the key is lost, unsent changes cannot be recovered.
+- **Not encrypted:** cache keys, record ids, record types and timestamps; tables an app adds itself, such as the demo `todo`; and the signed-in user's cached profile, which is in `KeyValueStorage`.

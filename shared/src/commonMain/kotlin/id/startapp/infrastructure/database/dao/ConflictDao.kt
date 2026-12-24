@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.database.dao
 
+import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.DatabaseManager
 import kotlinx.datetime.Clock
 
@@ -8,9 +9,9 @@ import kotlinx.datetime.Clock
  *
  * Manages sync conflicts that require user resolution.
  * Conflicts occur when the same entity is modified both locally
- * and on the server by another user/device.
+ * and on the server by another user/device. Both copies are encrypted.
  */
-class ConflictDao {
+class ConflictDao(private val cipher: RecordCipher) {
 
     private val queries get() = DatabaseManager.getDatabase().syncConflictQueriesQueries
 
@@ -31,8 +32,8 @@ class ConflictDao {
             id = id,
             entity_type = entityType,
             entity_id = entityId,
-            local_data = localData,
-            server_data = serverData,
+            local_data = cipher.seal(localData),
+            server_data = cipher.seal(serverData),
             local_version = localVersion,
             server_version = serverVersion,
             detected_at = now,
@@ -43,7 +44,7 @@ class ConflictDao {
      * Get all unresolved conflicts.
      */
     fun getUnresolved(): List<ConflictEntry> {
-        return queries.selectUnresolved().executeAsList().map { it.toConflictEntry() }
+        return queries.selectUnresolved().executeAsList().map { it.toConflictEntry(cipher) }
     }
 
     /**
@@ -52,14 +53,14 @@ class ConflictDao {
     fun getUnresolvedForEntity(entityType: String, entityId: String): ConflictEntry? {
         return queries.selectUnresolvedForEntity(entityType, entityId)
             .executeAsOneOrNull()
-            ?.toConflictEntry()
+            ?.toConflictEntry(cipher)
     }
 
     /**
      * Get a single conflict by ID.
      */
     fun getById(id: String): ConflictEntry? {
-        return queries.selectById(id).executeAsOneOrNull()?.toConflictEntry()
+        return queries.selectById(id).executeAsOneOrNull()?.toConflictEntry(cipher)
     }
 
     /**
@@ -93,8 +94,8 @@ class ConflictDao {
                 id = it.id,
                 entityType = it.entity_type,
                 entityId = it.entity_id,
-                localData = it.local_data,
-                serverData = it.server_data,
+                localData = cipher.open(it.local_data),
+                serverData = cipher.open(it.server_data),
                 localVersion = it.local_version,
                 serverVersion = it.server_version,
                 detectedAt = it.detected_at,
@@ -119,8 +120,9 @@ data class ConflictEntry(
     val id: String,
     val entityType: String,
     val entityId: String,
-    val localData: String,
-    val serverData: String,
+    /** Null when it can no longer be decrypted, as is [serverData]. */
+    val localData: String?,
+    val serverData: String?,
     val localVersion: Long,
     val serverVersion: Long,
     val detectedAt: Long,
@@ -131,12 +133,12 @@ data class ConflictEntry(
 /**
  * Extension to convert SQLDelight generated row to ConflictEntry.
  */
-private fun id.startapp.Sync_conflicts.toConflictEntry() = ConflictEntry(
+private fun id.startapp.Sync_conflicts.toConflictEntry(cipher: RecordCipher) = ConflictEntry(
     id = id,
     entityType = entity_type,
     entityId = entity_id,
-    localData = local_data,
-    serverData = server_data,
+    localData = cipher.open(local_data),
+    serverData = cipher.open(server_data),
     localVersion = local_version,
     serverVersion = server_version,
     detectedAt = detected_at,

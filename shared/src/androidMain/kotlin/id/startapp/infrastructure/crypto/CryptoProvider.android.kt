@@ -56,6 +56,8 @@ actual class CryptoProvider actual constructor() {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
+    // Two first uses at once would each make a key, and the second would replace the first.
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val entry = keyStore.getEntry(KEYSTORE_ALIAS, null)
         if (entry is KeyStore.SecretKeyEntry) {

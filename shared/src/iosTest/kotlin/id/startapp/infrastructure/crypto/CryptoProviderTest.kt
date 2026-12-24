@@ -23,6 +23,13 @@ class CryptoProviderTest {
     }
 
     @Test
+    fun handlesEmptyText() {
+        val crypto = Install().openApp()
+
+        assertEquals("", crypto.decrypt(crypto.encrypt("")))
+    }
+
+    @Test
     fun anotherInstallCannotDecrypt() {
         val encrypted = Install().openApp().encrypt("private text")
 

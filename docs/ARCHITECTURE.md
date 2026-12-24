@@ -51,7 +51,7 @@ id.startapp
 ├── infrastructure/        implementations
 │   ├── auth/              BiometricAuthManager (expect/actual)
 │   ├── cache/             CacheTTL policy
-│   ├── crypto/            CryptoProvider, CacheEncryptor
+│   ├── crypto/            CryptoProvider, RecordCipher
 │   ├── database/          DatabaseManager, dao/*
 │   ├── di/                DiModule.kt — Koin modules
 │   ├── events/            AppEventBus
