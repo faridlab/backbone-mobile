@@ -34,6 +34,7 @@ class AccountDependencies(
     val words: Words,
     val appearance: Appearance,
     val syncViewModel: () -> SyncViewModel,
+    val changePasswordViewModel: () -> ChangePasswordViewModel,
     val version: String,
 )
 
@@ -56,6 +57,9 @@ class AccountComponent(
         @Serializable
         data object Overview : Config
 
+        @Serializable
+        data object ChangePassword : Config
+
         /** A settings item of the product's, by its id. */
         @Serializable
         data class Section(val id: String) : Config
@@ -64,6 +68,7 @@ class AccountComponent(
     sealed interface Child {
         data object Overview : Child
         class Section(val content: ScreenContent) : Child
+        class ChangePassword(val viewModel: ChangePasswordViewModel) : Child
 
         /** A restored screen that an update of the app removed; closed at once. */
         data object Removed : Child
@@ -97,6 +102,10 @@ class AccountComponent(
         navigation.pushNew(Config.Section(itemId))
     }
 
+    fun openChangePassword() {
+        navigation.pushNew(Config.ChangePassword)
+    }
+
     fun close() {
         navigation.pop()
     }
@@ -113,6 +122,9 @@ class AccountComponent(
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Overview -> Child.Overview
+        Config.ChangePassword -> Child.ChangePassword(
+            childContext.instanceKeeper.getOrCreate { dependencies.changePasswordViewModel() },
+        )
         is Config.Section -> section(config.id, childContext)
     }
 

@@ -36,6 +36,7 @@ object ApiConfig {
         val ME: String get() = "$baseUrl/auth/me"
         val FORGOT_PASSWORD: String get() = "$baseUrl/auth/forgot-password"
         val RESET_PASSWORD: String get() = "$baseUrl/auth/reset-password"
+        val CHANGE_PASSWORD: String get() = "$baseUrl/auth/change-password"
         val VERIFY_EMAIL: String get() = "$baseUrl/auth/verify-email"
         val RESEND_VERIFICATION: String get() = "$baseUrl/auth/resend-verification"
 

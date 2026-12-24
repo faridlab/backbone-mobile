@@ -193,4 +193,11 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "security.everywhere_unconfirmed" to "Anda sudah keluar di sini. Sesi Anda sudah berakhir sebelumnya, jadi perangkat lain mungkin masih masuk. Masuk lalu coba lagi.",
     "security.sign_out_everywhere" to "Keluar dari semua perangkat",
     "security.title" to "Keamanan",
+    "security.done" to "Selesai",
+    "security.password.current" to "Kata sandi saat ini",
+    "security.password.done" to "Kata sandi sudah diubah. Anda tetap masuk di sini; perangkat lain harus masuk lagi.",
+    "security.password.submit" to "Ubah kata sandi",
+    "security.password.title" to "Ubah kata sandi",
+    "security.password.unconfirmed" to "Server tidak menerima sesi Anda, jadi kata sandi belum diubah. Coba lagi; jika terus terjadi, keluar lalu masuk lagi.",
+    "security.password.wrong_current" to "Kata sandi saat ini salah.",
 )

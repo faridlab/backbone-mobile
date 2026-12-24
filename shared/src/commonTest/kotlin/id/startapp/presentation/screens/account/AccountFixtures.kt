@@ -1,5 +1,7 @@
 package id.startapp.presentation.screens.account
 
+import id.startapp.application.usecases.auth.ChangePasswordUseCase
+import id.startapp.application.usecases.auth.FakeAuthRepository
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.infrastructure.sync.SyncTestBed
 import id.startapp.infrastructure.sync.syncViewModel
@@ -17,5 +19,6 @@ fun accountDependencies(
     words = words,
     appearance = appearance,
     syncViewModel = { SyncTestBed().syncViewModel() },
+    changePasswordViewModel = { ChangePasswordViewModel(ChangePasswordUseCase(FakeAuthRepository())) },
     version = "1.2.3",
 )

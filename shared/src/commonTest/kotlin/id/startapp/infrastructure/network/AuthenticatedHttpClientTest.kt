@@ -1,5 +1,7 @@
 package id.startapp.infrastructure.network
 
+import kotlin.test.assertIs
+import id.startapp.domain.types.NetworkError
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.infrastructure.events.AppEvent
 import id.startapp.infrastructure.events.AppEventBus
@@ -169,5 +171,18 @@ class AuthenticatedHttpClientTest {
         for (secret in listOf("hunter2", "refresh-1", "refresh-2", "stale", "fresh")) {
             assertFalse(secret in log, "$secret was logged")
         }
+    }
+
+    @Test
+    fun `a refused change of password neither refreshes nor ends the session`() = runTest {
+        val api = AuthApiClient(client())
+
+        val result = api.changePassword("refresh-1", "old", "newSecret1", "newSecret1")
+
+        assertIs<NetworkError.Unauthorized>(assertIs<id.startapp.domain.types.Result.Error>(result).error)
+        assertEquals(0, refreshCalls)
+        assertEquals(staleToken, storage.storedToken)
+        assertTrue(events.isEmpty())
+        assertTrue(logged.none { "newSecret1" in it || "refresh-1" in it })
     }
 }

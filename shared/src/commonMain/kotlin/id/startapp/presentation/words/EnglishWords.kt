@@ -193,4 +193,11 @@ internal val englishWords: Map<String, String> = mapOf(
     "security.everywhere_unconfirmed" to "You are signed out here. Your session had already ended, so other devices may still be signed in. Sign in and try again.",
     "security.sign_out_everywhere" to "Sign out everywhere",
     "security.title" to "Security",
+    "security.done" to "Done",
+    "security.password.current" to "Current password",
+    "security.password.done" to "Your password is changed. You stay signed in here; other devices have to sign in again.",
+    "security.password.submit" to "Change password",
+    "security.password.title" to "Change password",
+    "security.password.unconfirmed" to "The server did not accept your sign-in, so the password was not changed. Try again; if this continues, sign out and sign in again.",
+    "security.password.wrong_current" to "The current password is incorrect.",
 )

@@ -86,6 +86,17 @@ class FakeAuthRepository : AuthRepository {
         return refreshTokenResult
     }
 
+    var changePasswordResult: Result<Unit> = Result.Success(Unit)
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> {
+        formCall("change $currentPassword $newPassword")
+        return changePasswordResult
+    }
+
     var logoutCallCount = 0
     var endAllSessionsResult: Result<Unit> = Result.Success(Unit)
     var endAllSessionsCallCount = 0

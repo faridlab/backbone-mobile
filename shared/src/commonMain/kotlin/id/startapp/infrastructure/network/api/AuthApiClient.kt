@@ -193,6 +193,23 @@ class AuthApiClient(
         }
     }
 
+    override suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit> {
+        return apiCall {
+            httpClient.post(ApiConfig.Auth.CHANGE_PASSWORD) {
+                contentType(ContentType.Application.Json)
+                setBody(
+                    ChangePasswordRequestDto(refreshToken, currentPassword, newPassword, confirmPassword)
+                )
+            }
+            Unit
+        }
+    }
+
     /**
      * Request a password reset OTP email.
      *
@@ -265,6 +282,18 @@ private data class MfaLoginRequestDto(
 private data class RefreshTokenRequestDto(
     @SerialName("refresh_token")
     val refreshToken: String
+)
+
+@Serializable
+private data class ChangePasswordRequestDto(
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    @SerialName("current_password")
+    val currentPassword: String,
+    @SerialName("new_password")
+    val newPassword: String,
+    @SerialName("confirm_password")
+    val confirmPassword: String
 )
 
 @Serializable

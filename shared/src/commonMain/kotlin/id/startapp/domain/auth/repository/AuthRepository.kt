@@ -128,6 +128,19 @@ interface AuthRepository {
     suspend fun resendVerification(email: String): Result<Unit>
 
     /**
+     * Change the signed-in person's password. This session stays signed in; the server ends the
+     * account's others.
+     *
+     * @return [id.startapp.domain.types.NetworkError.Unauthorized] when the server does not accept
+     * this session
+     */
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
+
+    /**
      * Request a password reset email.
      *
      * @param email User's email address

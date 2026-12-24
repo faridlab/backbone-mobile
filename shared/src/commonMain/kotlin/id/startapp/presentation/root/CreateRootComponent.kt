@@ -14,6 +14,7 @@ import id.startapp.infrastructure.sync.OutboxManager
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.account.ChangePasswordViewModel
 import id.startapp.presentation.screens.account.SyncViewModel
 import id.startapp.presentation.screens.auth.authDependencies
 import id.startapp.presentation.screens.home.HomeResources
@@ -95,5 +96,6 @@ private fun accountDependencies(koin: Koin, shell: AppShell) = AccountDependenci
             requestSync = BackgroundSyncManager::requestImmediateSync,
         )
     },
+    changePasswordViewModel = { ChangePasswordViewModel(koin.get()) },
     version = BuildConfig.VERSION_NAME,
 )

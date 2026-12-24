@@ -28,10 +28,12 @@ import kotlin.test.assertTrue
 class AuthApiClientTest {
 
     private var sentBody = ""
+    private var sentUrl = ""
     private var sentContentType: ContentType? = null
 
     private fun clientAnswering(body: String, status: HttpStatusCode = HttpStatusCode.OK): AuthApiClient {
         val engine = MockEngine { request ->
+            sentUrl = request.url.toString()
             sentBody = request.body.toByteArray().decodeToString()
             sentContentType = request.body.contentType?.withoutParameters()
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -207,5 +209,30 @@ class AuthApiClientTest {
         ).requestPasswordReset("me@example.com")
         val error = assertIs<NetworkError.TooManyRequests>(assertIs<Result.Error>(throttled).error)
         assertEquals("Too many attempts. Please try again later.", error.message)
+    }
+
+    @Test
+    fun `change password sends the session and both passwords to the auth route`() = runTest {
+        val client = clientAnswering("""{"message":"Password has been changed"}""")
+
+        assertTrue(client.changePassword("r1", "old secret", "new secret1", "new secret1").isSuccess)
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/change-password"), sentUrl)
+        assertEquals("r1", sentJson().text("refresh_token"))
+        assertEquals("old secret", sentJson().text("current_password"))
+        assertEquals("new secret1", sentJson().text("new_password"))
+        assertEquals("new secret1", sentJson().text("confirm_password"))
+    }
+
+    @Test
+    fun `a wrong current password is reported with the reason`() = runTest {
+        val client = clientAnswering("""{"error":"Current password is incorrect"}""", HttpStatusCode.BadRequest)
+
+        val error = assertIs<Result.Error>(client.changePassword("r1", "no", "new secret1", "new secret1")).error
+
+        assertEquals(
+            "Current password is incorrect",
+            assertIs<NetworkError.ValidationError>(error).errors.values.single(),
+        )
     }
 }

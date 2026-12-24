@@ -59,6 +59,7 @@ fun AccountScreen(component: AccountComponent, isOnline: Boolean) {
         when (val child = created.instance) {
             AccountComponent.Child.Overview -> Overview(component, isOnline)
             is AccountComponent.Child.Section -> child.content.Content()
+            is AccountComponent.Child.ChangePassword -> ChangePasswordScreen(child.viewModel, component::close)
             AccountComponent.Child.Removed -> Unit
         }
     }
@@ -103,6 +104,7 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
 private fun Security(component: AccountComponent, state: AccountState) {
     val words = LocalWords.current
     Heading(words("security.title"))
+    Row(words("security.password.title"), onClick = component::openChangePassword)
     Row(
         words("security.sign_out_everywhere"),
         onClick = { component.viewModel.onIntent(AccountIntent.SignOutEverywhere) }

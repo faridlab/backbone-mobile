@@ -2,6 +2,7 @@ package id.startapp.infrastructure.di
 
 import app.cash.sqldelight.db.SqlDriver
 import id.startapp.application.demo.TodoService
+import id.startapp.application.usecases.auth.ChangePasswordUseCase
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
@@ -155,6 +156,7 @@ val useCaseModule = module {
     factory { LoginUseCase(authRepository = get()) }
     factoryOf(::CompleteMfaLoginUseCase)
     factoryOf(::LogoutUseCase)
+    factoryOf(::ChangePasswordUseCase)
     factoryOf(::RefreshTokenUseCase)
     factoryOf(::GetCurrentUserUseCase)
     factory { RegisterUseCase(authRepository = get()) }

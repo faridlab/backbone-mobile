@@ -242,6 +242,31 @@ class AuthRepositoryImplTest {
     }
 
     // ========================
+    // changePassword
+    // ========================
+
+    @Test
+    fun `changing the password names this session and keeps its tokens`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo, api, _) = createRepo(tokenStorage = tokenStorage)
+
+        assertIs<Result.Success<Unit>>(repo.changePassword("old", "newSecret1", "newSecret1"))
+
+        assertEquals("refresh-456", api.changedPasswordWith)
+        assertEquals(testToken, tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `changing the password without a stored session sends nothing`() = runTest {
+        val (repo, api, _) = createRepo()
+
+        val result = assertIs<Result.Error>(repo.changePassword("old", "newSecret1", "newSecret1"))
+
+        assertIs<NetworkError.Unauthorized>(result.error)
+        assertNull(api.changedPasswordWith)
+    }
+
+    // ========================
     // refreshToken
     // ========================
 
@@ -483,6 +508,18 @@ class FakeAuthApiClientForRepo(
         loggedOutRefreshToken = refreshToken
         loggedOutEverywhere = everywhere
         return logoutResult
+    }
+
+    var changedPasswordWith: String? = null
+
+    override suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> {
+        changedPasswordWith = refreshToken
+        return Result.Success(Unit)
     }
 
     override suspend fun requestPasswordReset(email: String): Result<Unit> = Result.Success(Unit)

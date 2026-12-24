@@ -159,6 +159,16 @@ class AuthRepositoryImpl(
         return authApiClient.resendVerification(email)
     }
 
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit> {
+        val refreshToken = tokenStorage.getRefreshToken()
+            ?: return Result.Error(NetworkError.Unauthorized())
+        return authApiClient.changePassword(refreshToken, currentPassword, newPassword, confirmPassword)
+    }
+
     override suspend fun requestPasswordReset(email: String): Result<Unit> {
         return authApiClient.requestPasswordReset(email)
     }
