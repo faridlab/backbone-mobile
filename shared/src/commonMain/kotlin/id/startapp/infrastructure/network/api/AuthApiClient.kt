@@ -12,6 +12,7 @@ import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.ApiConfig
 import id.startapp.infrastructure.network.apiCall
+import id.startapp.infrastructure.network.parseApiErrorBody
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -45,8 +46,8 @@ class AuthApiClient(
                 }
                 response.body<LoginResponse>().toLoginResult()
             } catch (e: NetworkError.Forbidden) {
-                // A policy holds the sign-in until two-factor is set up, and says so with a 403.
-                enrolmentChallenge(e.errorBody) ?: throw e
+                // The password was right, but something else has to be done first.
+                heldSignIn(e.errorBody) ?: throw e
             }
         }
     }
@@ -321,6 +322,7 @@ private data class ResetPasswordRequestDto(
 // ── Response DTOs ────────────────────────────────────────────────────────────
 
 private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
+private const val EMAIL_NOT_VERIFIED_CODE = "EMAIL_NOT_VERIFIED"
 
 @Serializable
 private data class EnrolmentChallengeDto(
@@ -332,6 +334,14 @@ private data class EnrolmentChallengeDto(
 )
 
 private val challengeJson = Json { ignoreUnknownKeys = true }
+
+/** What a 403 holds the sign-in for, or null when it is a plain refusal. */
+private fun heldSignIn(body: String?): LoginResult? =
+    if (parseApiErrorBody(body)?.code == EMAIL_NOT_VERIFIED_CODE) {
+        LoginResult.EmailNotVerified
+    } else {
+        enrolmentChallenge(body)
+    }
 
 /** The challenge in the body of a 403, or null when the refusal is another one. */
 private fun enrolmentChallenge(body: String?): LoginResult.TwoFactorSetupRequired? {

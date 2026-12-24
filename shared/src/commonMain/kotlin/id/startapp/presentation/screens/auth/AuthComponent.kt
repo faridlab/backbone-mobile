@@ -12,11 +12,13 @@ import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.statekeeper.SerializableContainer
+import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.shell.AppShell
 import id.startapp.presentation.shell.AuthOptions
 import id.startapp.presentation.util.scope
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -27,14 +29,15 @@ import org.koin.core.Koin
 class AuthDependencies(
     val options: AuthOptions,
     val loginViewModel: (message: String?) -> LoginViewModel,
-    val formViewModel: (form: AuthForm, email: String) -> AuthFormViewModel,
+    val formViewModel: (form: AuthForm, email: String, codeSent: Boolean) -> AuthFormViewModel,
 )
 
 fun authDependencies(koin: Koin) = AuthDependencies(
     options = koin.get<AppShell>().auth,
     loginViewModel = { message -> LoginViewModel(koin.get(), koin.get(), koin.get(), message) },
-    formViewModel = { form, email ->
-        AuthFormViewModel(form, email, AuthFormUseCases(koin.get(), koin.get(), koin.get(), koin.get()))
+    formViewModel = { form, email, codeSent ->
+        val useCases = AuthFormUseCases(koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
+        AuthFormViewModel(form, email, useCases, codeSent)
     },
 )
 
@@ -69,15 +72,29 @@ class AuthComponent(
             val email: String = "",
         ) : Config
 
+        /**
+         * @property codeSent a verification code was emailed just before this opened
+         * @property intro replaces the form's own introduction, as a key of the words table
+         */
         @Serializable
-        data class Form(val form: AuthForm, val email: String) : Config
+        data class Form(
+            val form: AuthForm,
+            val email: String,
+            val codeSent: Boolean = false,
+            val intro: String? = null,
+        ) : Config
     }
 
     sealed interface Child {
         class Login(val viewModel: LoginViewModel, val links: LoginLinks) : Child
 
         /** @property back returns to Login */
-        class Form(val viewModel: AuthFormViewModel, val back: () -> Unit, val termsUrl: String?) : Child
+        class Form(
+            val viewModel: AuthFormViewModel,
+            val back: () -> Unit,
+            val intro: String?,
+            val termsUrl: String?,
+        ) : Child
     }
 
     private val navigation = StackNavigation<Config>()
@@ -98,7 +115,9 @@ class AuthComponent(
     }
 
     private fun isOffered(form: AuthForm): Boolean = when (form) {
-        AuthForm.Register, AuthForm.VerifyEmail -> dependencies.options.register
+        AuthForm.Register -> dependencies.options.register
+        // Also without sign-up: an account made elsewhere may still have to verify its email.
+        AuthForm.VerifyEmail -> true
         AuthForm.ForgotPassword, AuthForm.ResetPassword -> dependencies.options.passwordReset
     }
 
@@ -115,10 +134,18 @@ class AuthComponent(
             viewModel.state.first { it.isSignedIn }
             onSignedIn()
         }
+        childContext.scope(context).launch {
+            viewModel.state.filter { it.needsVerification }.collect {
+                viewModel.onIntent(LoginIntent.VerificationOpened)
+                navigation.pushNew(
+                    Config.Form(AuthForm.VerifyEmail, it.email, intro = "auth.verify.intro_sign_in")
+                )
+            }
+        }
         val links = LoginLinks(
             forgotPassword = link(AuthForm.ForgotPassword),
             register = link(AuthForm.Register),
-            verifyEmail = link(AuthForm.VerifyEmail),
+            verifyEmail = if (dependencies.options.register) link(AuthForm.VerifyEmail) else null,
         )
         return Child.Login(viewModel, links)
     }
@@ -131,18 +158,24 @@ class AuthComponent(
 
     private fun form(config: Config.Form, childContext: ComponentContext): Child {
         val viewModel = childContext.instanceKeeper.getOrCreate {
-            dependencies.formViewModel(config.form, config.email)
+            dependencies.formViewModel(config.form, config.email, config.codeSent)
         }
         childContext.scope(context).launch {
             val done = viewModel.state.first { it.isDone }
             proceed(config.form, done.email)
         }
-        return Child.Form(viewModel, back = { navigation.pop() }, termsUrl = dependencies.options.termsUrl)
+        return Child.Form(
+            viewModel = viewModel,
+            back = { navigation.pop() },
+            intro = config.intro,
+            termsUrl = dependencies.options.termsUrl,
+        )
     }
 
     private fun proceed(from: AuthForm, email: String) {
         when (from) {
-            AuthForm.Register -> navigation.replaceCurrent(Config.Form(AuthForm.VerifyEmail, email))
+            AuthForm.Register ->
+                navigation.replaceCurrent(Config.Form(AuthForm.VerifyEmail, email, codeSent = true))
             AuthForm.ForgotPassword -> navigation.replaceCurrent(Config.Form(AuthForm.ResetPassword, email))
             AuthForm.VerifyEmail -> returnToLogin(email, "auth.email_verified")
             AuthForm.ResetPassword -> returnToLogin(email, "auth.password_reset_done")

@@ -44,6 +44,8 @@ data class LoginState(
     val notice: Phrase? = null,
     val isSubmitting: Boolean = false,
     val isSignedIn: Boolean = false,
+    /** The password was right, but the email has to be verified first. */
+    val needsVerification: Boolean = false,
 ) : UiState {
     // The default would print the password, the codes and the setup secret.
     override fun toString(): String = "LoginState(step=$step, isSubmitting=$isSubmitting)"
@@ -65,6 +67,9 @@ sealed interface LoginIntent : UiIntent {
 
     /** The backup codes were saved. */
     data object FinishSetup : LoginIntent
+
+    /** The verification screen was opened, so coming back does not open it again. */
+    data object VerificationOpened : LoginIntent
 }
 
 sealed interface LoginEffect : UiEffect
@@ -117,6 +122,7 @@ class LoginViewModel(
             LoginIntent.BackToPassword -> backToPassword(message = null)
             LoginIntent.Submit -> submit()
             LoginIntent.FinishSetup -> signedIn()
+            LoginIntent.VerificationOpened -> setState { copy(needsVerification = false) }
         }
     }
 
@@ -147,6 +153,8 @@ class LoginViewModel(
                     setState { copy(step = LoginStep.SetUpTwoFactor, password = "") }
                     submitSetup(answer.mfaToken)
                 }
+                LoginResult.EmailNotVerified ->
+                    setState { copy(email = email.trim(), password = "", isSubmitting = false, needsVerification = true) }
             }
             is Result.Error -> showPasswordError(result.error)
         }

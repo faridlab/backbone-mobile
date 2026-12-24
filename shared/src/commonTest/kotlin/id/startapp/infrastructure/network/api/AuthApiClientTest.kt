@@ -127,6 +127,16 @@ class AuthApiClientTest {
     }
 
     @Test
+    fun `an unverified email is told apart from a wrong password`() = runTest {
+        val client = clientAnswering(
+            """{"error":"Email not verified","code":"EMAIL_NOT_VERIFIED"}""",
+            HttpStatusCode.Forbidden,
+        )
+
+        assertEquals(LoginResult.EmailNotVerified, client.login("me@example.com", "secret").getOrThrow())
+    }
+
+    @Test
     fun `any other refusal of a sign-in stays an error`() = runTest {
         val client = clientAnswering("""{"error":"Origin not allowed"}""", HttpStatusCode.Forbidden)
 

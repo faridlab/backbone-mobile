@@ -154,7 +154,10 @@ class FakeAuthRepository : AuthRepository {
         return verifyEmailResult
     }
 
-    override suspend fun resendVerification(email: String): Result<Unit> = resendVerificationResult
+    override suspend fun resendVerification(email: String): Result<Unit> {
+        formCall("resend $email")
+        return resendVerificationResult
+    }
 
     override suspend fun requestPasswordReset(email: String): Result<Unit> {
         formCall("forgot $email")
@@ -176,6 +179,7 @@ class FakeAuthRepository : AuthRepository {
 fun FakeAuthRepository.useCases() = AuthFormUseCases(
     register = RegisterUseCase(this),
     verifyEmail = VerifyEmailUseCase(this),
+    resendVerification = ResendVerificationUseCase(this),
     requestPasswordReset = RequestPasswordResetUseCase(this),
     resetPassword = ResetPasswordUseCase(this),
 )
