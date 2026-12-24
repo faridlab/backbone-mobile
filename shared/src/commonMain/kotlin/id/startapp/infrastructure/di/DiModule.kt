@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.di
 
+import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.application.usecases.auth.LogoutUseCase
@@ -134,6 +135,7 @@ val repositoryModule = module {
             tokenRefreshProvider = get(),
             profileCache = get(),
             clearLocalUserData = { get<LocalUserData>().clear() },
+            ownerStorage = get(),
         )
     }
 
@@ -143,6 +145,7 @@ val repositoryModule = module {
 val useCaseModule = module {
     // Written out: factoryOf would also ask Koin for the rate limiter, which has a default.
     factory { LoginUseCase(authRepository = get()) }
+    factoryOf(::CompleteMfaLoginUseCase)
     factoryOf(::LogoutUseCase)
     factoryOf(::RefreshTokenUseCase)
     factoryOf(::GetCurrentUserUseCase)

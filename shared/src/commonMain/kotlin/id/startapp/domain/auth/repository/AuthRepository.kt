@@ -3,6 +3,7 @@ package id.startapp.domain.auth.repository
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
@@ -23,6 +24,15 @@ interface AuthRepository {
      * @return Result containing the session, or the second step the account asks for
      */
     suspend fun login(email: String, password: String): Result<LoginResult>
+
+    /**
+     * Finish a sign-in that answered [LoginResult.TwoFactorRequired].
+     *
+     * @param mfaToken The token the password step answered with
+     * @param factor An authenticator code or a backup code
+     * @return Result containing the new session's token
+     */
+    suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
 
     /**
      * Authenticate a user with OAuth provider.

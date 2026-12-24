@@ -3,6 +3,7 @@ package id.startapp.infrastructure.repository
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.auth.repository.AuthRepository
@@ -10,12 +11,17 @@ import id.startapp.domain.types.Result
 import id.startapp.domain.types.NetworkError
 import id.startapp.infrastructure.network.TokenRefreshProvider
 import id.startapp.infrastructure.network.api.AuthApi
+import id.startapp.infrastructure.storage.KeyValueStorage
 import id.startapp.infrastructure.storage.TokenStorage
+import kotlinx.coroutines.CancellationException
 
 /**
  * Implementation of AuthRepository.
  *
  * Handles authentication operations by combining API calls with local token storage.
+ *
+ * @param ownerStorage Remembers whose data is on the device. Without it no sign-in can be matched
+ * to that data, so every sign-in clears it.
  */
 class AuthRepositoryImpl(
     private val authApiClient: AuthApi,
@@ -23,19 +29,47 @@ class AuthRepositoryImpl(
     private val tokenRefreshProvider: TokenRefreshProvider,
     private val profileCache: UserProfileCache? = null,
     private val clearLocalUserData: suspend () -> Result<Unit> = { Result.Success(Unit) },
+    private val ownerStorage: KeyValueStorage? = null,
 ) : AuthRepository {
 
     override suspend fun login(email: String, password: String): Result<LoginResult> {
-        return when (val result = authApiClient.login(email, password)) {
-            is Result.Success -> {
-                when (val login = result.data) {
-                    is LoginResult.SignedIn -> tokenStorage.storeToken(login.token)
-                    is LoginResult.TwoFactorRequired -> Unit // no session yet, so nothing to store
-                }
-                result
-            }
+        val result = authApiClient.login(email, password)
+        // A second step still to come means no session yet, so there is nothing to store
+        val token = ((result as? Result.Success)?.data as? LoginResult.SignedIn)?.token
+            ?: return result
+        return when (val started = startSession(token)) {
+            is Result.Success -> result
+            is Result.Error -> started
+        }
+    }
+
+    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
+        return when (val result = authApiClient.completeMfaLogin(mfaToken, factor)) {
+            is Result.Success -> startSession(result.data).map { result.data }
             is Result.Error -> result
         }
+    }
+
+    /**
+     * Store the token of a fresh sign-in. Unless the token names the same user the data on this
+     * device belongs to, that data is deleted first; if it cannot be, nobody is signed in.
+     */
+    private suspend fun startSession(token: AuthToken): Result<Unit> {
+        val userId = accessTokenSubject(token.accessToken)
+        if (userId == null || userId != ownerStorage?.getString(KEY_DATA_OWNER)) {
+            val cleared = try {
+                profileCache?.clear()
+                clearLocalUserData()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.Error(NetworkError.DatabaseError(e.message))
+            }
+            if (cleared is Result.Error) return cleared
+        }
+        ownerStorage?.putString(KEY_DATA_OWNER, userId)
+        tokenStorage.storeToken(token)
+        return Result.Success(Unit)
     }
 
     override suspend fun loginWithOAuth(provider: String, token: String): Result<AuthToken> {
@@ -129,5 +163,9 @@ class AuthRepositoryImpl(
             newPassword = newPassword,
             confirmPassword = confirmPassword
         )
+    }
+
+    private companion object {
+        const val KEY_DATA_OWNER = "local_data_owner"
     }
 }

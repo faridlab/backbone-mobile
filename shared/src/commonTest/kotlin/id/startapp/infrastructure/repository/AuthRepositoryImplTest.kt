@@ -3,6 +3,7 @@ package id.startapp.infrastructure.repository
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.NetworkError
@@ -408,6 +409,10 @@ class FakeAuthApiClientForRepo(
     var loggedOutRefreshToken: String? = null
 
     override suspend fun login(email: String, password: String): Result<LoginResult> = loginResult
+
+    var mfaResult: Result<AuthToken> = Result.Success(AuthToken("mfa-access", "mfa-refresh", 3600))
+
+    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> = mfaResult
 
     override suspend fun register(email: String, password: String, confirmPassword: String): Result<RegisterResult> = registerResult
 

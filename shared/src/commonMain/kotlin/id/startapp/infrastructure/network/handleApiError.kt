@@ -25,6 +25,8 @@ import kotlinx.serialization.json.JsonObject
 data class ApiErrorBody(
     val error: String? = null,
     val message: String? = null,
+    /** Machine-readable reason of a refusal, where the service sends one. */
+    val code: String? = null,
     val violations: List<ApiViolation> = emptyList(),
     /** Unix time in seconds at which a rate-limited caller may try again. */
     @SerialName("reset_at")
