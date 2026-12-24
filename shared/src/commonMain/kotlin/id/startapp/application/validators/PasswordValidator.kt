@@ -13,15 +13,8 @@ package id.startapp.application.validators
  */
 object PasswordValidator {
 
-    /**
-     * Minimum password length.
-     */
+    /** Minimum password length, counted in bytes as the backend counts it. */
     const val MIN_LENGTH = 8
-
-    /**
-     * Maximum password length.
-     */
-    const val MAX_LENGTH = 128
 
     /**
      * Mask character for hiding password content in logs/debug output.
@@ -39,24 +32,16 @@ object PasswordValidator {
         data class Invalid(val errors: List<PasswordError>) : ValidationResult()
     }
 
-    /**
-     * Password validation errors.
-     *
-     * Security: Messages describe requirements only and never include
-     * the actual password value or any portion of it (e.g., no "your password
-     * is too short" with the password length shown).
-     */
-    enum class PasswordError(val message: String) {
-        TOO_SHORT("Password must be at least $MIN_LENGTH characters"),
-        TOO_LONG("Password must be less than $MAX_LENGTH characters"),
-        NO_UPPERCASE("Password must contain at least one uppercase letter"),
-        NO_LOWERCASE("Password must contain at least one lowercase letter"),
-        NO_DIGIT("Password must contain at least one digit"),
-        NO_SPECIAL_CHAR("Password must contain at least one special character (@#\$%^&+=)")
+    /** A rule the backend refuses a new password by. [key] is its sentence in the words table. */
+    enum class PasswordError(val key: String) {
+        TOO_SHORT("auth.error.password_short"),
+        NO_LETTER("auth.error.password_letter"),
+        NO_DIGIT("auth.error.password_digit"),
     }
 
     /**
-     * Validate a password against security requirements.
+     * Validate a password by the backend's rules: long enough, with a letter and an ASCII digit.
+     * The backend asks for nothing more, so neither does the app.
      *
      * @param password The password to validate
      * @return ValidationResult indicating success or specific errors
@@ -64,23 +49,14 @@ object PasswordValidator {
     fun validate(password: String): ValidationResult {
         val errors = mutableListOf<PasswordError>()
 
-        if (password.length < MIN_LENGTH) {
+        if (password.encodeToByteArray().size < MIN_LENGTH) {
             errors.add(PasswordError.TOO_SHORT)
         }
-        if (password.length > MAX_LENGTH) {
-            errors.add(PasswordError.TOO_LONG)
+        if (password.none { it.isLetter() }) {
+            errors.add(PasswordError.NO_LETTER)
         }
-        if (!password.any { it.isUpperCase() }) {
-            errors.add(PasswordError.NO_UPPERCASE)
-        }
-        if (!password.any { it.isLowerCase() }) {
-            errors.add(PasswordError.NO_LOWERCASE)
-        }
-        if (!password.any { it.isDigit() }) {
+        if (password.none { it in '0'..'9' }) {
             errors.add(PasswordError.NO_DIGIT)
-        }
-        if (!password.any { it in SPECIAL_CHARS }) {
-            errors.add(PasswordError.NO_SPECIAL_CHAR)
         }
 
         return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
@@ -95,65 +71,6 @@ object PasswordValidator {
     fun isValid(password: String): Boolean {
         return validate(password) is ValidationResult.Valid
     }
-
-    /**
-     * Get a user-friendly error message from validation errors.
-     *
-     * Single-line format for better UI display. Multiple errors are
-     * combined with commas and end with a period.
-     *
-     * @param errors List of validation errors
-     * @return Formatted error message
-     */
-    fun getErrorMessage(errors: List<PasswordError>): String {
-        return if (errors.size == 1) {
-            errors.first().message
-        } else {
-            // Build a comprehensive message showing all requirements
-            val requirements = mutableListOf<String>()
-
-            if (errors.contains(PasswordError.TOO_SHORT)) {
-                requirements.add("at least $MIN_LENGTH characters")
-            }
-            if (errors.contains(PasswordError.NO_UPPERCASE)) {
-                requirements.add("an uppercase letter (A-Z)")
-            }
-            if (errors.contains(PasswordError.NO_LOWERCASE)) {
-                requirements.add("a lowercase letter (a-z)")
-            }
-            if (errors.contains(PasswordError.NO_DIGIT)) {
-                requirements.add("a number (0-9)")
-            }
-            if (errors.contains(PasswordError.NO_SPECIAL_CHAR)) {
-                requirements.add("a special character (@#\$%^&+=)")
-            }
-
-            // For TOO_LONG, keep the original message since it's rare
-            if (errors.contains(PasswordError.TOO_LONG)) {
-                return "Password must be less than $MAX_LENGTH characters"
-            }
-
-            // Format: "Password must contain: uppercase, lowercase, number, special character."
-            "Password must contain: ${requirements.joinToString(", ", postfix = ".")}"
-        }
-    }
-
-    /**
-     * Get the first error message from validation.
-     *
-     * @param password The password to validate
-     * @return First error message or null if valid
-     */
-    fun getFirstError(password: String): String? {
-        val result = validate(password)
-        return if (result is ValidationResult.Invalid) {
-            result.errors.firstOrNull()?.message
-        } else {
-            null
-        }
-    }
-
-    private val SPECIAL_CHARS = """!@#$%^&*()_+-=[]{};':"\|,.<>/?~""".toSet()
 
     /**
      * Mask a password for safe logging/debugging.

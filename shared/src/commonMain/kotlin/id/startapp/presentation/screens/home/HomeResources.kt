@@ -26,7 +26,7 @@ fun interface ScreenOpener {
      * configuration changes and receives the back button
      * @param id The id of the Home entry or tab being opened
      * @param permissions The user's grants, to read while composing; null when the service sends none
-     * @param onClose Returns to where the screens were opened from: Home
+     * @param onClose Returns to where the screens were opened from: Home, or Account for a settings item
      */
     fun open(
         componentContext: ComponentContext,

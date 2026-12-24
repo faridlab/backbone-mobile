@@ -15,6 +15,7 @@ import id.startapp.application.usecases.auth.VerifyEmailUseCase
 import id.startapp.core.usecase.toUseCases
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.demo.repository.TodoRepository
+import id.startapp.domain.notification.NotificationInbox
 import id.startapp.infrastructure.auth.BiometricAuthManager
 import id.startapp.infrastructure.crypto.CryptoProvider
 import id.startapp.infrastructure.crypto.RecordCipher
@@ -36,6 +37,7 @@ import id.startapp.infrastructure.network.InMemoryCache
 import id.startapp.infrastructure.network.TokenRefreshProvider
 import id.startapp.infrastructure.network.api.AuthApi
 import id.startapp.infrastructure.network.api.AuthApiClient
+import id.startapp.infrastructure.network.api.NotificationInboxApiClient
 import id.startapp.infrastructure.push.PushTokenApiClient
 import id.startapp.infrastructure.repository.AuthRepositoryImpl
 import id.startapp.infrastructure.repository.TodoCrudRepository
@@ -48,6 +50,7 @@ import id.startapp.infrastructure.sync.SyncEntityRegistry
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
+import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.resource.ResourceRegistry
 import id.startapp.presentation.resource.toHomeResources
 import id.startapp.presentation.resource.todoResource
@@ -126,6 +129,7 @@ val networkModule = module {
     }
 
     single { AuthApiClient(httpClient = get(named("authenticated"))) } bind AuthApi::class
+    single<NotificationInbox> { NotificationInboxApiClient(httpClient = get(named("authenticated"))) }
     single { PushTokenApiClient(httpClient = get(named("authenticated")), baseUrl = BuildConfig.API_BASE_URL) }
 }
 
@@ -177,6 +181,7 @@ val presentationModule = module {
     // The skeleton's own layout; a product's module replaces this definition.
     single { AppShell() }
     single { Words(storage = get()) }
+    single { Appearance(storage = get()) }
 }
 
 /** Everything the app registers itself, on every platform. */

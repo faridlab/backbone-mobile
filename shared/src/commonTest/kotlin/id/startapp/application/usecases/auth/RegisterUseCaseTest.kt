@@ -35,7 +35,7 @@ class RegisterUseCaseTest {
         assertIs<Result.Error>(result)
         assertIs<NetworkError.ValidationError>(result.error)
         val error = result.error as NetworkError.ValidationError
-        assertTrue(error.hasError("email"))
+        assertEquals("error.email_invalid", error.errors["email"])
         assertEquals(0, fakeRepo.registerCallCount)
     }
 
@@ -60,23 +60,18 @@ class RegisterUseCaseTest {
     }
 
     @Test
-    fun passwordMissingUppercase() = runTest {
-        val result = useCase("user@example.com", "lowercase1@", "lowercase1@")
+    fun passwordWithoutADigit() = runTest {
+        val result = useCase("user@example.com", "lowercase", "lowercase")
 
-        assertIs<Result.Error>(result)
-        assertIs<NetworkError.ValidationError>(result.error)
-        val error = result.error as NetworkError.ValidationError
-        assertTrue(error.hasError("password"))
+        val error = assertIs<NetworkError.ValidationError>(assertIs<Result.Error>(result).error)
+        assertEquals("auth.error.password_digit", error.errors["password"])
     }
 
     @Test
-    fun passwordMissingSpecialChar() = runTest {
-        val result = useCase("user@example.com", "StrongPass1", "StrongPass1")
+    fun aRefusedFormDoesNotUseUpAnAttempt() = runTest {
+        repeat(5) { useCase("bad-email", validPassword, validPassword) }
 
-        assertIs<Result.Error>(result)
-        assertIs<NetworkError.ValidationError>(result.error)
-        val error = result.error as NetworkError.ValidationError
-        assertTrue(error.hasError("password"))
+        assertIs<Result.Success<RegisterResult>>(useCase("user@example.com", validPassword, validPassword))
     }
 
     @Test
@@ -87,7 +82,7 @@ class RegisterUseCaseTest {
         assertIs<NetworkError.ValidationError>(result.error)
         val error = result.error as NetworkError.ValidationError
         assertTrue(error.hasError("confirmPassword"))
-        assertEquals("Passwords do not match", error.errors["confirmPassword"])
+        assertEquals("auth.error.password_mismatch", error.errors["confirmPassword"])
     }
 
     @Test

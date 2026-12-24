@@ -9,6 +9,8 @@ import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
+import id.startapp.presentation.screens.auth.AuthFormUseCases
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Fake AuthRepository for unit testing use cases.
@@ -53,6 +55,17 @@ class FakeAuthRepository : AuthRepository {
     var lastLoginEmail: String? = null
     var lastRegisterEmail: String? = null
 
+    /** The sign-up, verification and recovery requests, in order. */
+    val formCalls = mutableListOf<String>()
+
+    /** While set, those requests wait for it, so a test can act while one is in flight. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    private suspend fun formCall(call: String) {
+        formCalls += call
+        gate?.await()
+    }
+
     var mfaResult: Result<AuthToken> = Result.Success(
         AuthToken(accessToken = "mfa-access", refreshToken = "mfa-refresh", expiresIn = 3600)
     )
@@ -90,6 +103,7 @@ class FakeAuthRepository : AuthRepository {
     ): Result<RegisterResult> {
         registerCallCount++
         lastRegisterEmail = email
+        formCall("register $email")
         return registerResult
     }
 
@@ -98,17 +112,32 @@ class FakeAuthRepository : AuthRepository {
         verificationToken: String
     ): Result<VerifyEmailResult> {
         verifyEmailCallCount++
+        formCall("verify $email $verificationToken")
         return verifyEmailResult
     }
 
     override suspend fun resendVerification(email: String): Result<Unit> = resendVerificationResult
 
-    override suspend fun requestPasswordReset(email: String): Result<Unit> = requestPasswordResetResult
+    override suspend fun requestPasswordReset(email: String): Result<Unit> {
+        formCall("forgot $email")
+        return requestPasswordResetResult
+    }
 
     override suspend fun resetPassword(
         email: String,
         token: String,
         newPassword: String,
         confirmPassword: String
-    ): Result<Unit> = resetPasswordResult
+    ): Result<Unit> {
+        formCall("reset $email $token")
+        return resetPasswordResult
+    }
 }
+
+/** The use cases of the sign-up and recovery forms, over this repository. */
+fun FakeAuthRepository.useCases() = AuthFormUseCases(
+    register = RegisterUseCase(this),
+    verifyEmail = VerifyEmailUseCase(this),
+    requestPasswordReset = RequestPasswordResetUseCase(this),
+    resetPassword = ResetPasswordUseCase(this),
+)

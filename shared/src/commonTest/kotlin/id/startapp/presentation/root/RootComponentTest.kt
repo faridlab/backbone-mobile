@@ -16,8 +16,12 @@ import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.account.AccountIntent
 import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.account.accountDependencies
+import id.startapp.presentation.appearance.Appearance
+import id.startapp.presentation.appearance.ThemeMode
 import id.startapp.presentation.screens.auth.AuthComponent
 import id.startapp.presentation.screens.auth.AuthDependencies
+import id.startapp.presentation.shell.AuthOptions
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.main.MainComponent
 import id.startapp.presentation.screens.main.MainDependencies
@@ -68,6 +72,8 @@ class RootComponentTest {
 
     private val storage = FakeKeyValueStorage()
 
+    private val appearance = Appearance(storage)
+
     private fun root(signedIn: Boolean, pages: List<OnboardingPage> = emptyList()): RootComponent {
         val root = RootComponent(
             componentContext = DefaultComponentContext(lifecycle),
@@ -75,7 +81,7 @@ class RootComponentTest {
                 isSignedIn = { signedIn },
                 appEvents = events.events,
                 onboarding = Onboarding(pages, storage),
-                auth = AuthDependencies { message ->
+                auth = authDependenciesOf { message ->
                     LoginViewModel(
                         LoginUseCase(repository),
                         CompleteMfaLoginUseCase(repository),
@@ -97,11 +103,13 @@ class RootComponentTest {
                     accountViewModel = {
                         AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
                     },
+                    account = accountDependencies(appearance = appearance),
                 ),
                 isOnline = online,
                 requestSync = { syncRequests++ },
             ),
             words = Words(FakeKeyValueStorage()),
+            appearance = appearance,
             context = Dispatchers.Unconfined,
         )
         lifecycle.resume()
@@ -129,6 +137,15 @@ class RootComponentTest {
         main.select(MainComponent.Config.Account)
         assertIs<MainComponent.Child.Account>(main.stack.value.active.instance)
             .component.viewModel.onIntent(AccountIntent.SignOut)
+    }
+
+    @Test
+    fun `the saved appearance is read before the first screen`() = runTest {
+        storage.putString("appearance", "dark")
+
+        root(signedIn = true)
+
+        assertEquals(ThemeMode.Dark, appearance.choice.value)
     }
 
     @Test
@@ -234,13 +251,10 @@ class RootComponentTest {
     }
 
     @Test
-    fun `passing over the intro pages records nothing`() = runTest {
-        val root = root(signedIn = false, pages = PAGES)
+    fun `finished intro pages stay away the next time the app starts`() = runTest {
+        root(signedIn = false, pages = PAGES).onboarding.finish()
 
-        root.onboarding.passOver()
-
-        assertIs<RootComponent.Child.Auth>(root.child)
-        assertNull(storage.getBoolean("onboarding_seen"))
+        assertIs<RootComponent.Child.Auth>(root(signedIn = false, pages = PAGES).child)
     }
 
     @Test
@@ -256,3 +270,6 @@ class RootComponentTest {
         assertNull(home.openResource.value.child)
     }
 }
+
+private fun authDependenciesOf(loginViewModel: (message: String?) -> LoginViewModel) =
+    AuthDependencies(AuthOptions(), loginViewModel) { _, _ -> error("No test here opens a form") }

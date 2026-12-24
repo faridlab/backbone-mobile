@@ -8,6 +8,7 @@ import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
 import id.startapp.application.usecases.auth.RegisterUseCase
+import id.startapp.domain.notification.NotificationInbox
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.di.appModules
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
@@ -24,7 +25,6 @@ import id.startapp.presentation.shell.Brand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -66,7 +66,9 @@ class CreateRootComponentTest {
     fun tearDown() {
         stopKoin()
         DatabaseManager.close()
-        Dispatchers.resetMain()
+        // Kept rather than reset: a screen's background read may still finish, and finding no main
+        // dispatcher would fail whichever test runs next.
+        Dispatchers.setMain(Dispatchers.Unconfined)
     }
 
     @Test
@@ -108,6 +110,11 @@ class CreateRootComponentTest {
 
         assertEquals("Sample", root.brand.name)
         lifecycle.destroy()
+    }
+
+    @Test
+    fun `the inbox a product switches on can be built`() {
+        assertNotNull(KoinPlatform.getKoin().get<NotificationInbox>())
     }
 
     @Test

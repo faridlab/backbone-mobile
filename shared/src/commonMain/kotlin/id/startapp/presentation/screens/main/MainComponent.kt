@@ -9,11 +9,15 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.instancekeeper.getOrCreate
+import com.arkivanov.essenty.lifecycle.doOnStart
 import id.startapp.presentation.screens.account.AccountComponent
+import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.home.HomeComponent
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.ScreenContent
+import id.startapp.presentation.screens.inbox.InboxIntent
+import id.startapp.presentation.screens.inbox.InboxViewModel
 import id.startapp.presentation.shell.AppTab
 import id.startapp.presentation.util.scope
 import kotlin.coroutines.CoroutineContext
@@ -24,6 +28,7 @@ import kotlinx.serialization.Serializable
 
 private const val MAIN_KEY = "main"
 private const val ACCOUNT_KEY = "account"
+private const val INBOX_KEY = "inbox"
 
 /** What the signed-in part of the app needs from the rest of the app. */
 class MainDependencies(
@@ -32,10 +37,13 @@ class MainDependencies(
     val tabs: List<AppTab>,
     val viewModel: () -> MainViewModel,
     val accountViewModel: () -> AccountViewModel,
+    /** Null leaves the inbox tab out. */
+    val inboxViewModel: (() -> InboxViewModel)? = null,
+    val account: AccountDependencies,
 )
 
 /**
- * The tabs of a signed-in user: Home, the product's tabs, Account. Each keeps its own screens
+ * The tabs of a signed-in user: Home, the product's tabs, the inbox if switched on, Account. Each keeps its own screens
  * while another shows. Back closes what is open in the tab, then returns to Home, then leaves.
  *
  * @param onSignedOut receives why something was left on the device, as a key of the words table
@@ -45,7 +53,7 @@ class MainComponent(
     private val dependencies: MainDependencies,
     val isOnline: Flow<Boolean>,
     onSignedOut: (problem: String?) -> Unit,
-    context: CoroutineContext,
+    private val context: CoroutineContext,
 ) : ComponentContext by componentContext {
 
     @Serializable
@@ -57,6 +65,9 @@ class MainComponent(
         data class Product(val id: String) : Config
 
         @Serializable
+        data object Inbox : Config
+
+        @Serializable
         data object Account : Config
     }
 
@@ -64,13 +75,19 @@ class MainComponent(
         class Home(val component: HomeComponent) : Child
         class Product(val content: ScreenContent) : Child
         class Account(val component: AccountComponent) : Child
+        class Inbox(val viewModel: InboxViewModel) : Child
 
-        /** A restored tab that an update of the app removed; gives way to Home at once. */
+        /** A restored tab that an update of the app removed or switched off; gives way to Home at once. */
         data object Removed : Child
     }
 
     val viewModel: MainViewModel = instanceKeeper.getOrCreate(MAIN_KEY) { dependencies.viewModel() }
     private val account = instanceKeeper.getOrCreate(ACCOUNT_KEY) { dependencies.accountViewModel() }
+
+    /** The notification tray, which also counts the badge; null without an inbox. */
+    val inbox: InboxViewModel? = dependencies.inboxViewModel?.let { create ->
+        instanceKeeper.getOrCreate(INBOX_KEY) { create() }
+    }
 
     private val navigation = StackNavigation<Config>()
     private val backToHome = BackCallback(isEnabled = false) { select(Config.Home) }
@@ -88,12 +105,21 @@ class MainComponent(
         )
         stack.subscribe { backToHome.isEnabled = it.active.configuration != Config.Home }
 
+        // At the start and on each return to the app; there is no timer.
+        inbox?.let { inbox ->
+            lifecycle.doOnStart {
+                val isShown = stack.active.configuration == Config.Inbox
+                inbox.onIntent(if (isShown) InboxIntent.Refresh else InboxIntent.RefreshCount)
+            }
+        }
+
         val scope = scope(context)
         scope.launch {
             val state = viewModel.state.first { !it.isLoading }
             // A restored tab that the user may no longer see, or that an update removed.
             val shown = stack.active.configuration
-            if (shown is Config.Product && state.tabs.none { it.id == shown.id }) select(Config.Home)
+            val isGone = shown is Config.Product && state.tabs.none { it.id == shown.id }
+            if (isGone || (shown == Config.Inbox && inbox == null)) select(Config.Home)
         }
         scope.launch {
             val signedOut = account.state.first { it.isSignedOut }
@@ -103,12 +129,16 @@ class MainComponent(
 
     fun select(tab: Config) {
         navigation.bringToFront(tab)
+        if (tab == Config.Inbox) inbox?.onIntent(InboxIntent.Refresh)
     }
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Home -> Child.Home(HomeComponent(childContext, viewModel, dependencies.home))
         is Config.Product -> product(config.id, childContext)
-        Config.Account -> Child.Account(AccountComponent(childContext, viewModel, account))
+        Config.Inbox -> inbox?.let { Child.Inbox(it) } ?: Child.Removed
+        Config.Account -> Child.Account(
+            AccountComponent(childContext, viewModel, account, dependencies.account, context),
+        )
     }
 
     private fun product(id: String, childContext: ComponentContext): Child {

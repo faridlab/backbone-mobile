@@ -6,6 +6,7 @@ import id.startapp.domain.auth.entity.User
 import id.startapp.domain.types.Result
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.shell.AppTab
+import id.startapp.presentation.shell.SettingsSection
 import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
 import id.startapp.presentation.viewmodel.UiIntent
@@ -22,6 +23,8 @@ data class MainState(
     val entries: List<HomeEntry> = emptyList(),
     /** The product's tabs the user may see. */
     val tabs: List<AppTab> = emptyList(),
+    /** The product's settings the user may see; no section is empty. */
+    val settings: List<SettingsSection> = emptyList(),
     val permissions: List<String>? = null,
 ) : UiState
 
@@ -35,6 +38,7 @@ class MainViewModel(
     private val allTabs: List<AppTab>,
     private val getCurrentUser: GetCurrentUserUseCase,
     context: CoroutineContext = Dispatchers.Main.immediate,
+    private val allSettings: List<SettingsSection> = emptyList(),
 ) : BaseViewModel<MainState, MainIntent, MainEffect>() {
 
     init {
@@ -49,13 +53,20 @@ class MainViewModel(
                     user = user,
                     permissions = permissions,
                     entries = allEntries.filter { hasPermission(permissions, it.permission) },
-                    tabs = allTabs.filter { tab ->
-                        tab.permission?.let { hasPermission(permissions, it) } ?: true
-                    },
+                    tabs = allTabs.filter { isShown(permissions, it.permission) },
+                    settings = allSettings
+                        .map { section ->
+                            section.copy(items = section.items.filter { isShown(permissions, it.permission) })
+                        }
+                        .filter { it.items.isNotEmpty() },
                 )
             }
         }
     }
+
+    /** A tab or settings item that asks for no permission is shown to everyone. */
+    private fun isShown(permissions: List<String>?, needed: String?): Boolean =
+        needed?.let { hasPermission(permissions, it) } ?: true
 
     override fun initialState() = MainState()
 

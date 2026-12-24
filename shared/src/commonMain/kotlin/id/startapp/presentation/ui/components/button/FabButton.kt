@@ -3,18 +3,19 @@ package id.startapp.presentation.ui.components.button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.accessibility.TestTags
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
 
 /**
@@ -42,19 +43,19 @@ fun FabButton(
     modifier: Modifier = Modifier,
     icon: ImageVector,
     contentDescription: String? = null,
-    containerColor: Color = BackboneBlue
+    containerColor: Color = MaterialTheme.colorScheme.primary
 ) {
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier.testTag(TestTags.FAB_BUTTON),
         containerColor = containerColor,
-        contentColor = Color.White,
+        contentColor = onColorOf(containerColor),
         shape = MaterialTheme.shapes.large
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White
+            tint = onColorOf(containerColor)
         )
     }
 }
@@ -76,19 +77,19 @@ fun FabButtonSmall(
     modifier: Modifier = Modifier,
     icon: ImageVector,
     contentDescription: String? = null,
-    containerColor: Color = BackboneBlue
+    containerColor: Color = MaterialTheme.colorScheme.primary
 ) {
     SmallFloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         containerColor = containerColor,
-        contentColor = Color.White,
+        contentColor = onColorOf(containerColor),
         shape = MaterialTheme.shapes.medium
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White
+            tint = onColorOf(containerColor)
         )
     }
 }
@@ -110,19 +111,19 @@ fun FabButtonExtended(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = BackboneBlue
+    containerColor: Color = MaterialTheme.colorScheme.primary
 ) {
     ExtendedFloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         containerColor = containerColor,
-        contentColor = Color.White,
+        contentColor = onColorOf(containerColor),
         shape = MaterialTheme.shapes.large
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White
+            tint = onColorOf(containerColor)
         )
         // TODO: Add Spacer when available
         Text(
@@ -151,7 +152,7 @@ fun FabButtonCustom(
     icon: ImageVector,
     contentDescription: String? = null,
     size: androidx.compose.ui.unit.Dp = BackboneDimensions.FabSize.dp,
-    containerColor: Color = BackboneBlue
+    containerColor: Color = MaterialTheme.colorScheme.primary
 ) {
     FloatingActionButton(
         onClick = onClick,
@@ -159,17 +160,21 @@ fun FabButtonCustom(
             Modifier.size(size)
         ),
         containerColor = containerColor,
-        contentColor = Color.White,
+        contentColor = onColorOf(containerColor),
         shape = MaterialTheme.shapes.large
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = onColorOf(containerColor),
             modifier = Modifier.size(BackboneIconSizes.Medium.dp)
         )
     }
 }
+
+/** The theme's colour for content on [container]; white on a colour the theme does not have. */
+@Composable
+private fun onColorOf(container: Color): Color = contentColorFor(container).takeOrElse { Color.White }
 
 // Import icon sizes
 private object BackboneIconSizes {

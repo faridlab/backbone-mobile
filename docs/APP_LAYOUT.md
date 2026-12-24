@@ -8,19 +8,49 @@ The root shows one of these at a time, each replacing the one before:
 |---|---|---|
 | Splash | While the saved language and session are read | `presentation/root/App.kt` |
 | Onboarding | The product supplies pages, this device has not seen them, and nobody is signed in | `presentation/screens/onboarding/` |
-| Auth | Nobody is signed in; its own stack of screens, sign-in only so far | `presentation/screens/auth/` |
+| Auth | Nobody is signed in; its own stack of screens: sign-in, and what it leads to | `presentation/screens/auth/` |
 | Main | Somebody is signed in: the tabs | `presentation/screens/main/` |
 
 The stack configurations are saved with the app's state, so they must never hold a password, a
 code or a token.
 
-There is no onboarding screen yet: `OnboardingScreen` passes the pages over without recording them
-as seen.
+## Intro pages
+
+The skeleton ships none. A product lists its own in `AppShell`:
+
+```kotlin
+AppShell(
+    onboarding = listOf(
+        OnboardingPage(title = "intro.welcome", body = "intro.welcome_body"),
+        OnboardingPage(title = "intro.offline", body = "intro.offline_body", picture = { OfflinePicture() }),
+    ),
+)
+```
+
+`title` and `body` are keys of the words table or the text itself; `picture` is any composable and
+may be left out. People swipe or press Next, and Back returns to the page before. Skip and the last
+page's button both record the pages as seen on this device and open sign-in.
+
+## Sign-in screens
+
+Login leads to these, as `AppShell.auth` says (`AuthOptions`). A screen that is switched off has
+no link and is not opened again from saved state.
+
+| Screens | Option | Default |
+|---|---|---|
+| Forgot password, then a new password with the emailed code | `passwordReset` | on |
+| Sign-up, then email verification with the emailed code | `register` | off |
+
+Switch `register` on only where the backend's sign-up policy allows registration; it refuses every
+registration until somebody sets that policy. `termsUrl` adds a link to the terms on the sign-up
+screen. The backend has no route to send a verification code again, and it answers an unverified
+address at sign-in like a wrong password, so Login offers "Enter a verification code" whenever
+sign-up is on.
 
 ## Tabs
 
-Home, then the product's tabs, then Account. At most four fit, so a product has room for two; a
-third stops the app at startup with a message. Home lists every registered resource the user may
+Home, then the product's tabs, then the inbox if it is on, then Account. A product has room for two
+tabs; a third stops the app at startup with a message. Home lists every registered resource the user may
 read, so anything else is reached from there.
 
 - Each tab keeps its screens, and an open record, while another shows and after the process is
@@ -30,8 +60,19 @@ read, so anything else is reached from there.
   the back buttons of the top bars only. A tab that shows a resource has such a button on its list,
   which returns to Home.
 - A banner shows while the device is offline.
-- Account shows the name and email of the cached profile, and signs out. A warning comes first
-  while changes are unsent.
+- Account is a list: the profile, appearance, language, sync, the product's sections, about and
+  signing out. A screen opened from it stays open like any other tab's.
+
+## Account
+
+| Part | What it does |
+|---|---|
+| Profile | Name, email and the product's rows. Read only. Without a profile from the service it says so |
+| Appearance | Follow the device, light or dark; saved on the device |
+| Language | Follow the device, English or Indonesian; saved on the device |
+| Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
+| About | The brand's name, the app's version and the product's links |
+| Sign out | A warning comes first while changes are unsent |
 
 ## Adding to the app
 
@@ -40,7 +81,33 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs and the intro pages.
+`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages, the
+inbox switch, which screens Login leads to and what Account shows of the product's.
+
+## Notification inbox
+
+Off unless the product switches it on with `AppShell(inbox = true)`. It adds a tab between the
+product's tabs and Account, with a badge for what is unread. It lists the signed-in person's in-app
+notifications newest first, marks one read when it is opened, and marks all read.
+
+- The routes are those of the identity module's inbox: `GET /notifications/me`,
+  `GET /notifications/me/unread-count`, `POST /notifications/me/read-all` and
+  `POST /notifications/:id/read`, under `/api/v1` by default. The service chooses where they are
+  mounted; for another place, replace the Koin definition from `productModule`:
+
+  ```kotlin
+  single<NotificationInbox> {
+      NotificationInboxApiClient(get(named("authenticated")), "${ApiConfig.baseUrl}/identity")
+  }
+  ```
+
+- The badge is read when the app starts, when it comes back to the front, when the inbox is selected
+  and after marking. There is no timer and no push.
+- A notification shows its title, message and time. Its link and action are not offered: the app has
+  no screen a server's address could open.
+- The text is personal. It is kept in memory only, and notification requests are left out of the
+  HTTP log. Any other request whose path contains `/notifications/` is left out too.
+- A service without these routes gets a message saying it has no inbox.
 
 This gives a registered resource called `bucket` a tab of its own:
 
@@ -71,3 +138,28 @@ The resource has to be registered before the first screen is shown, as
 For a screen that is not a resource, give `screen` a `ScreenOpener` that builds a component on the
 context it receives and returns its `ScreenContent`. A tab with a `permission` is hidden from a
 user without it; this only hides it, and the server still decides.
+
+### Account
+
+`AccountContent` adds rows about the user, sections that open screens of the product's, and links
+under About. It can also leave out the appearance or language choice; what was saved before still
+applies.
+
+```kotlin
+AppShell(
+    account = AccountContent(
+        profileRows = { user -> listOf(ProfileRow("profile.username", user.username)) },
+        settings = listOf(
+            SettingsSection(
+                title = "support.title",
+                items = listOf(SettingsItem(id = "help", label = "help.title", screen = helpScreen)),
+            ),
+        ),
+        aboutLinks = listOf(AboutLink(label = "about.terms", url = "https://example.com/terms")),
+    ),
+)
+```
+
+A settings item's `screen` is a `ScreenOpener`, as a tab's is; its `onClose` returns to Account. Its
+id is kept in the saved navigation state. An item with a `permission` is hidden from a user without
+it, and a section with no item left is not shown. The labels are words, added as for a tab.

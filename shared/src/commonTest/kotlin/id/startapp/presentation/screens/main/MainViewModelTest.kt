@@ -10,6 +10,8 @@ import id.startapp.domain.types.Result
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.home.ScreenOpener
 import id.startapp.presentation.shell.AppTab
+import id.startapp.presentation.shell.SettingsItem
+import id.startapp.presentation.shell.SettingsSection
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +24,9 @@ private val USERS = HomeEntry("users", "Users", "user:read")
 private val NO_SCREEN = ScreenOpener { _, _, _, _ -> error("not opened in this test") }
 private val TODO_TAB = AppTab("todos", "Todos", Icons.Default.Home, NO_SCREEN, permission = "todo:read")
 private val OPEN_TAB = AppTab("news", "News", Icons.Default.Home, NO_SCREEN)
+
+private val SECRET_ITEM = SettingsItem("audit", "Audit", NO_SCREEN, permission = "audit:read")
+private val OPEN_ITEM = SettingsItem("help", "Help", NO_SCREEN)
 
 class MainViewModelTest {
 
@@ -38,7 +43,18 @@ class MainViewModelTest {
         allTabs = listOf(TODO_TAB, OPEN_TAB),
         getCurrentUser = GetCurrentUserUseCase(repository),
         context = Dispatchers.Unconfined,
+        allSettings = listOf(
+            SettingsSection("Work", listOf(SECRET_ITEM, OPEN_ITEM)),
+            SettingsSection("Audit", listOf(SECRET_ITEM.copy(id = "audit-log"))),
+        ),
     )
+
+    @Test
+    fun `settings items need their permission and an emptied section is dropped`() {
+        grant(listOf("todo:read"))
+
+        assertEquals(listOf(SettingsSection("Work", listOf(OPEN_ITEM))), viewModel().currentState.settings)
+    }
 
     @Test
     fun `only the permitted entries and tabs are shown`() {

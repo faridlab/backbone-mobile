@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.accessibility.TestTags
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.words.LocalWords
 
 /**
@@ -153,7 +152,7 @@ fun SearchFieldCompact(
         textStyle = MaterialTheme.typography.bodyMedium,
         shape = MaterialTheme.shapes.small,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = BackboneBlue,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline
         )
     )
