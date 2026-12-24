@@ -1,13 +1,5 @@
 package id.startapp
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.DefaultComponentContext
@@ -22,7 +14,8 @@ import id.startapp.infrastructure.network.HttpClientFactory
 import id.startapp.infrastructure.push.PushNotificationManager
 import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.OutboxManager
-import id.startapp.presentation.ui.theme.AppTheme
+import id.startapp.presentation.root.App
+import id.startapp.presentation.root.createRootComponent
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform
 import platform.UIKit.UIDevice
@@ -64,30 +57,9 @@ private fun startServices() {
 fun MainViewController(): UIViewController {
     // Created outside the composition, so recomposition keeps the same navigation state.
     // It follows the application's foreground and background transitions.
-    @Suppress("UnusedPrivateProperty") // Handed to the root component once there is one.
-    val componentContext = DefaultComponentContext(lifecycle = ApplicationLifecycle())
+    val root = createRootComponent(DefaultComponentContext(lifecycle = ApplicationLifecycle()))
 
-    return ComposeUIViewController { PlaceholderScreen() }
-}
-
-@Composable
-private fun PlaceholderScreen() {
-    AppTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Backbone",
-                    style = MaterialTheme.typography.headlineLarge,
-                )
-            }
-        }
-    }
+    return ComposeUIViewController { App(root) }
 }
 
 /**
