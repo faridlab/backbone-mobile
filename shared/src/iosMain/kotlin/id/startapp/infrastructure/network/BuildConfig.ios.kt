@@ -1,31 +1,21 @@
 package id.startapp.infrastructure.network
 
 import platform.Foundation.NSBundle
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
 
 /**
  * iOS implementation of BuildConfig.
  *
- * Values are read from the app's Info.plist or can be hardcoded here.
- *
- * To customize these values, edit your iosApp/Info.plist or use xcconfig files:
- *
- * ```xml
- * <key>API_BASE_URL</key>
- * <string>https://api.production.com</string>
- * <key>IS_DEBUG</key>
- * <false/>
- * <key>REQUEST_TIMEOUT_MS</key>
- * <string>30000</string>
- * <key>CONNECT_TIMEOUT_MS</key>
- * <string>10000</string>
- * <key>SOCKET_TIMEOUT_MS</key>
- * <string>30000</string>
- * ```
+ * Values come from the app's Info.plist. API_BASE_URL is filled in from the build
+ * configuration files under ios/Configuration.
  */
+@OptIn(ExperimentalNativeApi::class)
 actual object BuildConfig {
-    actual val API_BASE_URL: String = readPlistString("API_BASE_URL") ?: getDefaultApiUrl()
+    // Declared before API_BASE_URL, which depends on it: properties initialise in order.
+    actual val IS_DEBUG: Boolean = readPlistBoolean("IS_DEBUG") ?: Platform.isDebugBinary
 
-    actual val IS_DEBUG: Boolean = readPlistBoolean("IS_DEBUG") ?: true
+    actual val API_BASE_URL: String = resolveApiBaseUrl(readPlistString("API_BASE_URL"), IS_DEBUG)
 
     actual val VERSION_NAME: String = readPlistString("CFBundleShortVersionString") ?: "1.0.0"
 
@@ -45,10 +35,11 @@ actual object BuildConfig {
     private fun readPlistBoolean(key: String): Boolean? {
         return NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? Boolean
     }
+}
 
-    private fun getDefaultApiUrl(): String = if (IS_DEBUG) {
-        "http://localhost:3000"  // iOS simulator can use localhost directly
-    } else {
-        "https://api.example.com"
-    }
+/** Only debug builds have a default address: a release build must be told where its server is. */
+internal fun resolveApiBaseUrl(configured: String?, isDebug: Boolean): String {
+    if (!configured.isNullOrBlank()) return configured
+    check(isDebug) { "API_BASE_URL is not set. A release build needs it in the app's Info.plist." }
+    return "http://localhost:3000"
 }
