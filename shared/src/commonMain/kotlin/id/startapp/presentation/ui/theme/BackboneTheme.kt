@@ -1,6 +1,7 @@
 package id.startapp.presentation.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -136,14 +137,18 @@ private val DarkColorScheme = darkColorScheme(
  * Applies Material 3 theme with Backbone brand colors and typography.
  *
  * @param darkTheme Whether to use dark theme (defaults to system setting)
+ * @param lightColors Replaces the brand colors in the light theme
+ * @param darkColors Replaces the brand colors in the dark theme
  * @param content Content to be themed
  */
 @Composable
 fun BackboneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    lightColors: ColorScheme? = null,
+    darkColors: ColorScheme? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = if (darkTheme) darkColors ?: DarkColorScheme else lightColors ?: LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
