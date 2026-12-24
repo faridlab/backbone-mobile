@@ -1,7 +1,6 @@
 package id.startapp.application.usecases.auth
 
 import id.startapp.application.security.RateLimiter
-import id.startapp.application.utils.formatDuration
 import id.startapp.application.validators.FieldValidators
 import id.startapp.application.validators.PasswordValidator
 import id.startapp.domain.auth.entity.RegisterResult
@@ -33,21 +32,12 @@ class RegisterUseCase(
         password: String,
         confirmPassword: String
     ): Result<RegisterResult> {
-        if (!rateLimiter.allowRequest()) {
-            val retryAfterMs = rateLimiter.getRetryAfterMs()
-            val retryAfterSeconds = (retryAfterMs / 1000).coerceAtLeast(1)
-            return Result.Error(
-                NetworkError.TooManyRequests(
-                    retryAfterSeconds = retryAfterSeconds.toInt(),
-                    message = "Too many registration attempts. Please try again in ${formatDuration(retryAfterSeconds)}."
-                )
-            )
-        }
-
         val emailResult = FieldValidators.validateEmail(email)
         if (emailResult is FieldValidators.EmailResult.Invalid) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("email" to emailResult.reason))
+                NetworkError.ValidationError(
+                    mapOf("email" to if (email.isBlank()) "error.email_required" else "error.email_invalid")
+                )
             )
         }
 
@@ -55,14 +45,26 @@ class RegisterUseCase(
         if (passwordResult is PasswordValidator.ValidationResult.Invalid) {
             return Result.Error(
                 NetworkError.ValidationError(
-                    mapOf("password" to PasswordValidator.getErrorMessage(passwordResult.errors))
+                    mapOf("password" to passwordResult.errors.first().key)
                 )
             )
         }
 
         if (password != confirmPassword) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("confirmPassword" to "Passwords do not match"))
+                NetworkError.ValidationError(mapOf("confirmPassword" to "auth.error.password_mismatch"))
+            )
+        }
+
+        // After the checks above, so that a form that was never sent does not use up an attempt.
+        if (!rateLimiter.allowRequest()) {
+            val retryAfterSeconds = (rateLimiter.getRetryAfterMs() / 1000).coerceAtLeast(1)
+            return Result.Error(
+                NetworkError.TooManyRequests(
+                    retryAfterSeconds = retryAfterSeconds.toInt(),
+                    // A key of the words table. A longer wait is worded by the screen from the seconds.
+                    message = "error.too_many_requests"
+                )
             )
         }
 

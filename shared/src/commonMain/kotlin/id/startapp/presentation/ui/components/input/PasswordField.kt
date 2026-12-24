@@ -2,6 +2,7 @@ package id.startapp.presentation.ui.components.input
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -17,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -61,7 +63,9 @@ fun PasswordField(
     onVisibilityToggle: (Boolean) -> Unit = {},
     externalLabel: String? = null,
     externalLabelRequired: Boolean = false,
-    onBlur: () -> Unit = {}
+    onBlur: () -> Unit = {},
+    imeAction: ImeAction = ImeAction.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     var isPasswordVisible by rememberSaveable { mutableStateOf(isVisible) }
 
@@ -75,12 +79,9 @@ fun PasswordField(
         helperText = helperText,
         enabled = enabled,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        visualTransformation = if (isPasswordVisible) {
-            VisualTransformation.None
-        } else {
-            PasswordVisualTransformation()
-        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+        keyboardActions = keyboardActions,
+        visualTransformation = masking(isPasswordVisible),
         externalLabel = externalLabel,
         externalLabelRequired = externalLabelRequired,
         onBlur = onBlur,
@@ -221,5 +222,8 @@ private fun calculatePasswordStrength(password: String): PasswordStrength {
         )
     }
 }
+
+private fun masking(visible: Boolean) =
+    if (visible) VisualTransformation.None else PasswordVisualTransformation()
 
 private fun toggleKey(visible: Boolean) = if (visible) "common.hide_password" else "common.show_password"

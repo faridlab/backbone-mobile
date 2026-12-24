@@ -17,6 +17,7 @@ private const val PRODUCT_TABS = 2
  * @property onboarding intro pages shown once per device; none means no onboarding
  * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  * @property account what the Account tab shows of the product's
+ * @property auth which screens Login leads to
  */
 class AppShell(
     val brand: Brand = Brand(),
@@ -24,6 +25,7 @@ class AppShell(
     val onboarding: List<OnboardingPage> = emptyList(),
     val inbox: Boolean = false,
     val account: AccountContent = AccountContent(),
+    val auth: AuthOptions = AuthOptions(),
 ) {
     init {
         val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"
@@ -36,6 +38,18 @@ class AppShell(
         }
     }
 }
+
+/**
+ * @property register offers sign-up and email verification. Switch it on only where the backend's
+ * sign-up policy allows registration, which it does not until somebody sets it.
+ * @property passwordReset offers "Forgot password"
+ * @property termsUrl the terms a person accepts by signing up, linked from the sign-up screen
+ */
+class AuthOptions(
+    val register: Boolean = false,
+    val passwordReset: Boolean = true,
+    val termsUrl: String? = null,
+)
 
 /**
  * @property name shown while the app starts

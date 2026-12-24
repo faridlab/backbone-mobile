@@ -160,4 +160,44 @@ class AuthApiClientTest {
         assertEquals("me@example.com", sentJson().text("email"))
         assertEquals("123456", sentJson().text("token"))
     }
+
+    @Test
+    fun `register sends the fields the backend requires`() = runTest {
+        clientAnswering("""{"message":"Check your inbox"}""", HttpStatusCode.Accepted)
+            .register("me@example.com", "abcdefg1", "abcdefg1")
+
+        assertEquals("me@example.com", sentJson().text("email"))
+        assertEquals("abcdefg1", sentJson().text("password"))
+        assertEquals("abcdefg1", sentJson().text("confirm_password"))
+        // The backend refuses a registration without it.
+        assertEquals("true", sentJson().text("accept_terms"))
+    }
+
+    @Test
+    fun `verification and password reset send exactly what the backend reads`() = runTest {
+        val client = clientAnswering("""{"message":"ok"}""")
+
+        client.verifyEmail("me@example.com", "123456")
+        assertEquals(setOf("email", "code"), sentJson().keys)
+
+        client.requestPasswordReset("me@example.com")
+        assertEquals(setOf("email"), sentJson().keys)
+
+        client.resetPassword("me@example.com", "123456", "abcdefg1", "abcdefg1")
+        assertEquals(setOf("email", "token", "new_password", "confirm_password"), sentJson().keys)
+    }
+
+    @Test
+    fun `a closed registration and a throttled form keep the backend's sentence`() = runTest {
+        val closed = clientAnswering("""{"error":"Registration is currently disabled"}""", HttpStatusCode.Forbidden)
+            .register("me@example.com", "abcdefg1", "abcdefg1")
+        assertIs<NetworkError.Forbidden>(assertIs<Result.Error>(closed).error)
+
+        val throttled = clientAnswering(
+            """{"error":"Too many attempts. Please try again later."}""",
+            HttpStatusCode.TooManyRequests,
+        ).requestPasswordReset("me@example.com")
+        val error = assertIs<NetworkError.TooManyRequests>(assertIs<Result.Error>(throttled).error)
+        assertEquals("Too many attempts. Please try again later.", error.message)
+    }
 }

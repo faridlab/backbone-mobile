@@ -27,7 +27,7 @@ class RequestPasswordResetUseCase(
         val trimmedEmail = email.trim()
         if (trimmedEmail.isBlank() || !emailRegex.matches(trimmedEmail)) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("email" to "Please enter a valid email"))
+                NetworkError.ValidationError(mapOf("email" to if (trimmedEmail.isBlank()) "error.email_required" else "error.email_invalid"))
             )
         }
         return authRepository.requestPasswordReset(trimmedEmail)
