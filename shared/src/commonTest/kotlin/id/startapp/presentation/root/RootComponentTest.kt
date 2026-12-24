@@ -57,7 +57,7 @@ class RootComponentTest {
 
     private val resources = HomeResources(
         entries = listOf(HomeEntry("todos", "Todos", "todo:read")),
-        opener = ScreenOpener { _, resourceId, _, onClose ->
+        opener = ScreenOpener { _, resourceId, _, onClose, _ ->
             opened += resourceId
             close = onClose
             object : ScreenContent {

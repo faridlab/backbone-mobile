@@ -16,6 +16,8 @@ private const val PRODUCT_TABS = 2
  *
  * @property tabs shown between Home and Account, in this order
  * @property home replaces what the Home tab shows; null keeps the list of registered resources
+ * @property covers full screens shown above the tabs, by the name `AppNavigator.cover` opens them with.
+ * The names are kept in the saved navigation state
  * @property onboarding intro pages shown once per device; none means no onboarding
  * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  * @property account what the Account tab shows of the product's
@@ -29,6 +31,7 @@ class AppShell(
     val account: AccountContent = AccountContent(),
     val auth: AuthOptions = AuthOptions(),
     val home: ScreenOpener? = null,
+    val covers: Map<String, ScreenOpener> = emptyMap(),
 ) {
     init {
         val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"

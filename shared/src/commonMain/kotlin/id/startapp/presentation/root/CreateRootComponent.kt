@@ -65,6 +65,7 @@ private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
         home = resources,
         tabs = shell.tabs,
         homeScreen = shell.home,
+        covers = shell.covers,
         inboxViewModel = if (shell.inbox) {
             { InboxViewModel(koin.get()) }
         } else {

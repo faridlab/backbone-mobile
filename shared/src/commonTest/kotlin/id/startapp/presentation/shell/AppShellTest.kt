@@ -9,7 +9,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun tab(id: String) = AppTab(id, id, Icons.Default.Home, ScreenOpener { _, _, _, _ -> error("not opened") })
+private fun tab(id: String) = AppTab(id, id, Icons.Default.Home, ScreenOpener { _, _, _, _, _ -> error("not opened") })
 
 class AppShellTest {
 
@@ -49,7 +49,7 @@ class AppShellTest {
 
     @Test
     fun `two settings items with one id are refused`() {
-        val item = SettingsItem("a", "A", ScreenOpener { _, _, _, _ -> error("not opened") })
+        val item = SettingsItem("a", "A", ScreenOpener { _, _, _, _, _ -> error("not opened") })
 
         assertFailsWith<IllegalArgumentException> {
             AccountContent(settings = listOf(SettingsSection("One", listOf(item)), SettingsSection("Two", listOf(item))))

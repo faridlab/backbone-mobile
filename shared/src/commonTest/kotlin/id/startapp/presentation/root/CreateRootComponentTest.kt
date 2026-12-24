@@ -11,6 +11,7 @@ import id.startapp.application.usecases.auth.RegisterUseCase
 import id.startapp.domain.notification.NotificationInbox
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.di.appModules
+import id.startapp.presentation.navigation.AppNavigator
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.infrastructure.repository.FakeTokenStorage
 import id.startapp.infrastructure.storage.KeyValueStorage
@@ -39,6 +40,12 @@ import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+
+private object NoNavigator : AppNavigator {
+    override fun cover(screen: String, id: String) = Unit
+    override fun closeCover() = Unit
+    override fun selectTab(id: String) = Unit
+}
 
 /** The app's real Koin modules can build the root and its sign-in screen. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,7 +94,7 @@ class CreateRootComponentTest {
         assertEquals(listOf("todo"), resources.entries.map { it.id })
 
         val lifecycle = LifecycleRegistry()
-        assertNotNull(resources.opener).open(DefaultComponentContext(lifecycle), "todo", { null }, onClose = {})
+        assertNotNull(resources.opener).open(DefaultComponentContext(lifecycle), "todo", { null }, onClose = {}, navigator = NoNavigator)
         lifecycle.destroy()
     }
 
@@ -120,7 +127,7 @@ class CreateRootComponentTest {
     @Test
     fun `a layout that cannot be shown stops the app at startup`() {
         stopKoin()
-        val tab = AppTab("a", "A", Icons.Default.Home, ScreenOpener { _, _, _, _ -> error("not opened") })
+        val tab = AppTab("a", "A", Icons.Default.Home, ScreenOpener { _, _, _, _, _ -> error("not opened") })
         val product = module {
             single { AppShell(tabs = listOf(tab, tab, tab)) }
         }

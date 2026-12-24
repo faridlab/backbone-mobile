@@ -1,15 +1,24 @@
 package id.startapp.presentation.screens.main
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.bringToFront
 import com.arkivanov.decompose.router.stack.childStack
+import com.arkivanov.decompose.router.stack.navigate
+import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.arkivanov.essenty.backhandler.BackDispatcher
+import com.arkivanov.essenty.backhandler.BackHandler
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.lifecycle.doOnStart
+import com.arkivanov.essenty.statekeeper.SerializableContainer
+import id.startapp.presentation.navigation.AppNavigator
+import id.startapp.presentation.navigation.TabIds
+import id.startapp.presentation.navigation.popOnBack
 import id.startapp.presentation.screens.account.AccountComponent
 import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
@@ -29,11 +38,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 
-private const val HOME_ID = "home"
 private const val MAIN_KEY = "main"
 private const val ACCOUNT_KEY = "account"
 private const val INBOX_KEY = "inbox"
+private const val COVERS_KEY = "covers"
+
+/** Above the tabs' own back handling. */
+private const val COVER_PRIORITY = 1
 
 /** What the signed-in part of the app needs from the rest of the app. */
 class MainDependencies(
@@ -47,11 +60,14 @@ class MainDependencies(
     val account: AccountDependencies,
     /** What the product shows on the Home tab; null keeps the list of [home]. */
     val homeScreen: ScreenOpener? = null,
+    /** The product's full screens, by name. */
+    val covers: Map<String, ScreenOpener> = emptyMap(),
 )
 
 /**
  * The tabs of a signed-in user: Home, the product's tabs, the inbox if switched on, Account. Each keeps its own screens
- * while another shows. Back closes what is open in the tab, then returns to Home, then leaves.
+ * while another shows. Full screens of the product's can cover them all. Back closes the top full screen, then what
+ * is open in the tab, then returns to Home, then leaves.
  *
  * @param onSignedOut receives why something was left on the device, as a key of the words table
  */
@@ -61,7 +77,22 @@ class MainComponent(
     val isOnline: Flow<Boolean>,
     onSignedOut: (problem: String?) -> Unit,
     private val context: CoroutineContext,
-) : ComponentContext by componentContext {
+) : ComponentContext by componentContext, AppNavigator {
+
+    /** What is above the tabs. [None] is always at the bottom, so that the first full screen can be closed. */
+    @Serializable
+    sealed interface Cover {
+        @Serializable
+        data object None : Cover
+
+        @Serializable
+        data class Screen(val screen: String, val id: String) : Cover
+    }
+
+    sealed interface CoverChild {
+        data object None : CoverChild
+        class Screen(val content: ScreenContent) : CoverChild
+    }
 
     @Serializable
     sealed interface Config {
@@ -109,6 +140,17 @@ class MainComponent(
 
     val stack: Value<ChildStack<Config, Child>>
 
+    private val coverNavigation = StackNavigation<Cover>()
+
+    // A dispatcher of their own, so that the full screens go before whatever is open in a tab.
+    private val coverBack = BackDispatcher()
+    private val coverContext = DefaultComponentContext(lifecycle, stateKeeper, instanceKeeper, coverBack)
+
+    /** Where the full screens' back handling is registered. */
+    val coverBackHandler: BackHandler get() = coverContext.backHandler
+
+    val covers: Value<ChildStack<Cover, CoverChild>>
+
     init {
         // Registered before the tabs' own callbacks, which therefore win while they have a screen to close.
         backHandler.register(backToHome)
@@ -119,6 +161,17 @@ class MainComponent(
             childFactory = ::child,
         )
         stack.subscribe { backToHome.isEnabled = it.active.configuration != Config.Home }
+        registerCoverBack()
+        covers = coverContext.childStack(
+            source = coverNavigation,
+            key = COVERS_KEY,
+            saveStack = { SerializableContainer(it, ListSerializer(Cover.serializer())) },
+            // A screen may have been removed by an update since the state was saved.
+            restoreStack = { saved -> saved.consume(ListSerializer(Cover.serializer()))?.filter(::isOffered) },
+            initialStack = { listOf(Cover.None) },
+            childFactory = ::coverChild,
+        )
+        coverBack.popOnBack(covers, ::closeCover)
 
         // At the start and on each return to the app; there is no timer.
         inbox?.let { inbox ->
@@ -151,24 +204,77 @@ class MainComponent(
         if (tab == Config.Inbox) inbox?.onIntent(InboxIntent.Refresh)
     }
 
+    override fun cover(screen: String, id: String) {
+        require(screen in dependencies.covers) { "AppShell.covers has no screen named '$screen'" }
+        val cover = Cover.Screen(screen, id)
+        coverNavigation.navigate { it - cover + cover }
+    }
+
+    override fun closeCover() {
+        coverNavigation.pop()
+    }
+
+    override fun selectTab(id: String) {
+        coverNavigation.navigate { it.take(1) }
+        val tab = when {
+            viewModel.currentState.tabs.any { it.id == id } -> Config.Product(id)
+            dependencies.tabs.any { it.id == id } -> null
+            id == TabIds.HOME -> Config.Home
+            id == TabIds.ACCOUNT -> Config.Account
+            id == TabIds.INBOX && inbox != null -> Config.Inbox
+            else -> null
+        }
+        tab?.let(::select)
+    }
+
+    /** Hands the system's back button and gesture to the full screens while one is open. */
+    private fun registerCoverBack() {
+        val callback = BackCallback(
+            isEnabled = false,
+            priority = COVER_PRIORITY,
+            onBackStarted = { coverBack.startPredictiveBack(it) },
+            onBackProgressed = { coverBack.progressPredictiveBack(it) },
+            onBackCancelled = { coverBack.cancelPredictiveBack() },
+            onBack = { coverBack.back() },
+        )
+        coverBack.addEnabledChangedListener { callback.isEnabled = it }
+        backHandler.register(callback)
+    }
+
+    private fun isOffered(cover: Cover): Boolean = cover !is Cover.Screen || cover.screen in dependencies.covers
+
+    private fun coverChild(cover: Cover, childContext: ComponentContext): CoverChild = when (cover) {
+        Cover.None -> CoverChild.None
+        is Cover.Screen -> CoverChild.Screen(
+            dependencies.covers.getValue(cover.screen).open(
+                componentContext = childContext,
+                id = cover.id,
+                permissions = { viewModel.currentState.permissions },
+                onClose = { coverNavigation.navigate { it - cover } },
+                navigator = this,
+            ),
+        )
+    }
+
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Home -> home(childContext)
         is Config.Product -> product(config.id, childContext)
         Config.Inbox -> inbox?.let { Child.Inbox(it) } ?: Child.Removed
         Config.Account -> Child.Account(
-            AccountComponent(childContext, viewModel, account, dependencies.account, context),
+            AccountComponent(childContext, viewModel, account, dependencies.account, this, context),
         )
     }
 
     private fun home(childContext: ComponentContext): Child {
         val opener = dependencies.homeScreen
-            ?: return Child.Home(HomeComponent(childContext, viewModel, dependencies.home))
+            ?: return Child.Home(HomeComponent(childContext, viewModel, dependencies.home, this))
         return Child.ProductHome(
             opener.open(
                 componentContext = childContext,
-                id = HOME_ID,
+                id = TabIds.HOME,
                 permissions = { viewModel.currentState.permissions },
                 onClose = {},
+                navigator = this,
             ),
         )
     }
@@ -181,6 +287,7 @@ class MainComponent(
                 id = id,
                 permissions = { viewModel.currentState.permissions },
                 onClose = { select(Config.Home) },
+                navigator = this,
             ),
         )
     }

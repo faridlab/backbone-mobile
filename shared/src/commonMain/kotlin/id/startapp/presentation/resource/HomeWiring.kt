@@ -10,7 +10,7 @@ import id.startapp.presentation.screens.home.ScreenContent
 /** Lists every registered resource on Home and opens its list, detail and form screens. */
 fun ResourceRegistry.toHomeResources(): HomeResources = HomeResources(
     entries = all.map { HomeEntry(id = it.name, title = it.title, permission = it.permissionFor("read")) },
-    opener = { componentContext, resourceId, permissions, onClose ->
+    opener = { componentContext, resourceId, permissions, onClose, _ ->
         val component = find(resourceId)?.let { resource ->
             ResourceComponent(
                 componentContext = componentContext,

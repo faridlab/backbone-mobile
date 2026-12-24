@@ -11,6 +11,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.lifecycle.doOnStart
 import id.startapp.domain.auth.entity.User
+import id.startapp.presentation.navigation.AppNavigator
 import id.startapp.presentation.navigation.popOnBack
 import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.appearance.ThemeMode
@@ -52,6 +53,7 @@ class AccountComponent(
     val main: MainViewModel,
     val viewModel: AccountViewModel,
     val dependencies: AccountDependencies,
+    private val navigator: AppNavigator,
     context: CoroutineContext,
 ) : ComponentContext by componentContext {
 
@@ -156,6 +158,7 @@ class AccountComponent(
                 id = id,
                 permissions = { main.currentState.permissions },
                 onClose = ::close,
+                navigator = navigator,
             ),
         )
     }

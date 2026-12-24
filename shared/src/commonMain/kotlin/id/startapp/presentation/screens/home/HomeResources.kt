@@ -2,6 +2,7 @@ package id.startapp.presentation.screens.home
 
 import androidx.compose.runtime.Composable
 import com.arkivanov.decompose.ComponentContext
+import id.startapp.presentation.navigation.AppNavigator
 
 /**
  * One line of the Home list.
@@ -26,13 +27,16 @@ fun interface ScreenOpener {
      * configuration changes and receives the back button
      * @param id The id of the Home entry or tab being opened
      * @param permissions The user's grants, to read while composing; null when the service sends none
-     * @param onClose Returns to where the screens were opened from: Home, or Account for a settings item
+     * @param onClose Returns to where the screens were opened from: Home, Account for a settings item,
+     * or whatever a full screen covered
+     * @param navigator Opens full screens and selects tabs
      */
     fun open(
         componentContext: ComponentContext,
         id: String,
         permissions: () -> List<String>?,
         onClose: () -> Unit,
+        navigator: AppNavigator,
     ): ScreenContent
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,7 +42,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import id.startapp.presentation.navigation.backGestureAnimation
 import id.startapp.presentation.screens.account.AccountScreen
 import id.startapp.presentation.screens.home.HomeScreen
 import id.startapp.presentation.screens.inbox.InboxScreen
@@ -99,7 +103,25 @@ fun MainScreen(component: MainComponent) {
     val badges by component.badges.collectAsState()
     val items = tabItems(state, badges, unread)
     val selected = stack.active.configuration
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val covers by component.covers.subscribeAsState()
+    val isCovered = covers.active.configuration != MainComponent.Cover.None
+    Box(Modifier.fillMaxSize()) {
+        // Screen readers must not reach what a full screen hides.
+        val hidden = if (isCovered) Modifier.clearAndSetSemantics {} else Modifier
+        Tabs(component, items, selected, isOnline, hidden)
+        Covers(component, isOnline)
+    }
+}
+
+@Composable
+private fun Tabs(
+    component: MainComponent,
+    items: List<TabItem>,
+    selected: MainComponent.Config,
+    isOnline: Boolean,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= RAIL_MIN_WIDTH) {
             Row(Modifier.fillMaxSize()) {
                 Rail(items, selected, component::select)
@@ -119,22 +141,44 @@ fun MainScreen(component: MainComponent) {
 
 @Composable
 private fun Tab(component: MainComponent, isOnline: Boolean, modifier: Modifier) {
+    BelowOfflineBanner(isOnline, modifier) {
+        Children(stack = component.stack) { created ->
+            when (val child = created.instance) {
+                is MainComponent.Child.Home -> HomeScreen(child.component)
+                is MainComponent.Child.ProductHome -> child.content.Content()
+                is MainComponent.Child.Product -> child.content.Content()
+                is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
+                is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
+                MainComponent.Child.Removed -> Unit
+            }
+        }
+    }
+}
+
+/** The full screens above the tabs; empty while there is none, which lets touches through. */
+@Composable
+private fun Covers(component: MainComponent, isOnline: Boolean) {
+    Children(
+        stack = component.covers,
+        modifier = Modifier.fillMaxSize(),
+        animation = backGestureAnimation(component.coverBackHandler, component::closeCover, stackAnimation(slide())),
+    ) { created ->
+        when (val child = created.instance) {
+            MainComponent.CoverChild.None -> Unit
+            is MainComponent.CoverChild.Screen -> Surface(Modifier.fillMaxSize()) {
+                BelowOfflineBanner(isOnline) { child.content.Content() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BelowOfflineBanner(isOnline: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxSize()) {
         if (!isOnline) OfflineBanner()
         // The banner already keeps clear of the status bar.
         val below = if (isOnline) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars)
-        Box(Modifier.weight(1f).then(below)) {
-            Children(stack = component.stack) { created ->
-                when (val child = created.instance) {
-                    is MainComponent.Child.Home -> HomeScreen(child.component)
-                    is MainComponent.Child.ProductHome -> child.content.Content()
-                    is MainComponent.Child.Product -> child.content.Content()
-                    is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
-                    is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
-                    MainComponent.Child.Removed -> Unit
-                }
-            }
-        }
+        Box(Modifier.weight(1f).then(below)) { content() }
     }
 }
 
