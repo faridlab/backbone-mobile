@@ -94,7 +94,7 @@ jobs:
       - name: Build the schema generator
         run: >-
           cargo install --git https://github.com/faridlab/metaphor-plugin-schema
-          --branch main --root "$RUNNER_TEMP/generator"
+          --branch main --root "$RUNNER_TEMP/generator" metaphor-plugin-schema
 
       - name: Generate, compile and test
         env:
