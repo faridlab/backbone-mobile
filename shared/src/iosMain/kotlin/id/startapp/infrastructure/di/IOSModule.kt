@@ -248,29 +248,3 @@ class IOSKeyValueStorage : KeyValueStorage {
         }
     }
 }
-
-/**
- * Swift CertificateHelper bridge functions for certificate pinning.
- *
- * These functions must be implemented in Swift (see ios/iosApp/KeychainHelper.swift).
- */
-private object CertificateHelper {
-    external fun computeSha256HashFromByteArray(byteArray: ByteArray): String
-    external fun computePublicKeyHashFromByteArray(byteArray: ByteArray): String
-}
-
-/**
- * Platform-specific SHA-256 hash computation for certificate pinning.
- * Calls Swift implementation via CertificateHelper.
- */
-internal fun computeSha256HashIos(data: ByteArray): String {
-    return CertificateHelper.computeSha256HashFromByteArray(data)
-}
-
-/**
- * Platform-specific public key hash computation for certificate pinning.
- * Calls Swift implementation via CertificateHelper.
- */
-internal fun computePublicKeyHashIos(data: ByteArray): String {
-    return CertificateHelper.computePublicKeyHashFromByteArray(data)
-}
