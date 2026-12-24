@@ -83,7 +83,7 @@ class AuthRepositoryImpl(
     override suspend fun logout(): Result<Unit> {
         try {
             // The server can only revoke the session it is told about
-            tokenStorage.getRefreshToken()?.let { authApiClient.logout(it) }
+            tokenStorage.getRefreshToken()?.let { authApiClient.logout(it, everywhere = false) }
             // Clear local tokens, cached profile
             tokenStorage.clearToken()
             profileCache?.clear()
@@ -93,6 +93,18 @@ class AuthRepositoryImpl(
             profileCache?.clear()
         }
         return clearLocalUserData()
+    }
+
+    override suspend fun endAllSessions(): Result<Unit> {
+        // The server answers success to a token it no longer knows, and ends nothing then. A token it
+        // has just issued is one it knows.
+        val token = when (val refreshed = refreshToken()) {
+            is Result.Success -> refreshed.data
+            is Result.Error -> return refreshed
+        }
+        val ended = authApiClient.logout(token.refreshToken, everywhere = true)
+        if (ended is Result.Success) tokenStorage.clearToken()
+        return ended
     }
 
     override suspend fun refreshToken(): Result<AuthToken> {

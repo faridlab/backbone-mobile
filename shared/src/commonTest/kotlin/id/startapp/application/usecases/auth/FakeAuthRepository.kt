@@ -86,7 +86,19 @@ class FakeAuthRepository : AuthRepository {
         return refreshTokenResult
     }
 
-    override suspend fun logout(): Result<Unit> = logoutResult
+    var logoutCallCount = 0
+    var endAllSessionsResult: Result<Unit> = Result.Success(Unit)
+    var endAllSessionsCallCount = 0
+
+    override suspend fun logout(): Result<Unit> {
+        logoutCallCount++
+        return logoutResult
+    }
+
+    override suspend fun endAllSessions(): Result<Unit> {
+        endAllSessionsCallCount++
+        return endAllSessionsResult
+    }
 
     override suspend fun refreshToken(): Result<AuthToken> = refreshTokenResult
 

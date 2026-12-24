@@ -177,14 +177,17 @@ class AuthApiClient(
     /**
      * Logout the current user.
      *
-     * @param refreshToken The refresh token whose owner's sessions the server revokes
+     * A backend older than the `scope` field ignores it and ends every session either way.
+     *
+     * @param refreshToken Names the session to end, and its owner
+     * @param everywhere ends all of the owner's sessions
      * @return Result indicating success or failure
      */
-    override suspend fun logout(refreshToken: String): Result<Unit> {
+    override suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit> {
         return apiCall {
             httpClient.post(ApiConfig.Auth.LOGOUT) {
                 contentType(ContentType.Application.Json)
-                setBody(RefreshTokenRequestDto(refreshToken = refreshToken))
+                setBody(LogoutRequestDto(refreshToken, scope = if (everywhere) "all" else "session"))
             }
             Unit
         }
@@ -262,6 +265,13 @@ private data class MfaLoginRequestDto(
 private data class RefreshTokenRequestDto(
     @SerialName("refresh_token")
     val refreshToken: String
+)
+
+@Serializable
+private data class LogoutRequestDto(
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    val scope: String
 )
 
 @Serializable

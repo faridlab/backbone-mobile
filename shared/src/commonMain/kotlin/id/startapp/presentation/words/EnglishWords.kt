@@ -185,4 +185,12 @@ internal val englishWords: Map<String, String> = mapOf(
     "settings.sync.offline" to "Syncing needs a connection.",
     "settings.sync.running" to "Syncing...",
     "settings.sync.waiting" to "Changes waiting to be sent: {number}",
+
+    // Account: security
+    "security.everywhere_body" to "Every device signed in to this account, this one included, will have to sign in again.",
+    "security.everywhere_failed" to "Could not confirm that every device was signed out. You are still signed in here. Try again.",
+    "security.everywhere_title" to "Sign out everywhere?",
+    "security.everywhere_unconfirmed" to "You are signed out here. Your session had already ended, so other devices may still be signed in. Sign in and try again.",
+    "security.sign_out_everywhere" to "Sign out everywhere",
+    "security.title" to "Security",
 )

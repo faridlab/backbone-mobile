@@ -185,4 +185,12 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "settings.sync.offline" to "Sinkronisasi memerlukan koneksi.",
     "settings.sync.running" to "Menyinkronkan...",
     "settings.sync.waiting" to "Perubahan menunggu dikirim: {number}",
+
+    // Account: security
+    "security.everywhere_body" to "Semua perangkat yang masuk ke akun ini, termasuk perangkat ini, harus masuk lagi.",
+    "security.everywhere_failed" to "Tidak dapat memastikan bahwa semua perangkat sudah keluar. Anda masih masuk di sini. Coba lagi.",
+    "security.everywhere_title" to "Keluar dari semua perangkat?",
+    "security.everywhere_unconfirmed" to "Anda sudah keluar di sini. Sesi Anda sudah berakhir sebelumnya, jadi perangkat lain mungkin masih masuk. Masuk lalu coba lagi.",
+    "security.sign_out_everywhere" to "Keluar dari semua perangkat",
+    "security.title" to "Keamanan",
 )

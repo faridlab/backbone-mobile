@@ -44,13 +44,22 @@ interface AuthRepository {
     suspend fun loginWithOAuth(provider: String, token: String): Result<AuthToken>
 
     /**
-     * Logout the current user.
+     * Sign out on this device.
      *
-     * Clears stored tokens and optionally invalidates them on the server.
+     * Ends this session on the server if it can be reached, and clears what is stored here either way.
      *
      * @return Result indicating success or failure
      */
     suspend fun logout(): Result<Unit>
+
+    /**
+     * End every session of the account on the server, this one included. Nothing stored here is
+     * cleared except the token, and only after the server confirmed; [logout] does the rest.
+     *
+     * @return [id.startapp.domain.types.NetworkError.Unauthorized] when this session had already
+     * ended, so nothing could be asked of the server
+     */
+    suspend fun endAllSessions(): Result<Unit>
 
     /**
      * Refresh the access token using the refresh token.

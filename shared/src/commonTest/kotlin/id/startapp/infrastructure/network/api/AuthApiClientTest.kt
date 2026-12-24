@@ -113,10 +113,18 @@ class AuthApiClientTest {
 
     @Test
     fun `logout sends the refresh token the backend must revoke`() = runTest {
-        val result = clientAnswering("""{"message":"Logged out"}""").logout("r1")
+        val result = clientAnswering("""{"message":"Logged out"}""").logout("r1", everywhere = false)
 
         assertTrue(result.isSuccess)
         assertEquals("r1", sentJson().text("refresh_token"))
+        assertEquals("session", sentJson().text("scope"))
+    }
+
+    @Test
+    fun `logout everywhere asks for every session`() = runTest {
+        clientAnswering("""{"message":"Logged out"}""").logout("r1", everywhere = true)
+
+        assertEquals("all", sentJson().text("scope"))
     }
 
     @Test

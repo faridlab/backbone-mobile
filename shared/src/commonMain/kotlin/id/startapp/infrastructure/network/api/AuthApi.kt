@@ -44,7 +44,8 @@ interface AuthApi : SecondFactorApi {
 
     suspend fun getCurrentUser(): Result<User>
 
-    suspend fun logout(refreshToken: String): Result<Unit>
+    /** @param everywhere ends every sign-in of the account, not only the one [refreshToken] belongs to */
+    suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit>
 
     suspend fun requestPasswordReset(email: String): Result<Unit>
 

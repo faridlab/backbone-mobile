@@ -1,6 +1,7 @@
 package id.startapp.presentation.screens.account
 
 import id.startapp.application.usecases.auth.LogoutUseCase
+import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
@@ -14,6 +15,10 @@ data class AccountState(
     /** Set while the user is asked whether to sign out although changes were not sent. */
     val unsentChanges: Long? = null,
     val isSigningOut: Boolean = false,
+    /** Set while the user is asked whether to sign out on every device. */
+    val isConfirmingEverywhere: Boolean = false,
+    /** The server did not confirm that it signed out every device, so this one is still signed in. */
+    val everywhereFailed: Boolean = false,
     val isSignedOut: Boolean = false,
     /** Why signing out left something behind, as a key of the words table. */
     val signOutProblem: String? = null,
@@ -21,6 +26,10 @@ data class AccountState(
 
 sealed interface AccountIntent : UiIntent {
     data object SignOut : AccountIntent
+    data object SignOutEverywhere : AccountIntent
+
+    /** Yes to "on every device"; unsent changes are warned about next. */
+    data object ConfirmEverywhere : AccountIntent
     data object ConfirmSignOut : AccountIntent
     data object CancelSignOut : AccountIntent
 }
@@ -36,29 +45,58 @@ class AccountViewModel(
     private val context: CoroutineContext = Dispatchers.Main.immediate,
 ) : BaseViewModel<AccountState, AccountIntent, AccountEffect>() {
 
+    /** What the sign-out being asked about ends. */
+    private var everywhere = false
+
     override fun initialState() = AccountState()
 
     override fun handleIntent(intent: AccountIntent) {
         if (currentState.isSigningOut) return
         when (intent) {
             AccountIntent.SignOut -> {
-                val unsent = pendingChanges()
-                if (unsent > 0) setState { copy(unsentChanges = unsent) } else signOut()
+                everywhere = false
+                warnOrSignOut()
+            }
+            AccountIntent.SignOutEverywhere -> setState {
+                copy(isConfirmingEverywhere = true, everywhereFailed = false)
+            }
+            AccountIntent.ConfirmEverywhere -> {
+                everywhere = true
+                setState { copy(isConfirmingEverywhere = false) }
+                warnOrSignOut()
             }
             AccountIntent.ConfirmSignOut -> signOut()
-            AccountIntent.CancelSignOut -> setState { copy(unsentChanges = null) }
+            AccountIntent.CancelSignOut ->
+                setState { copy(unsentChanges = null, isConfirmingEverywhere = false) }
         }
     }
 
+    private fun warnOrSignOut() {
+        val unsent = pendingChanges()
+        if (unsent > 0) setState { copy(unsentChanges = unsent) } else signOut()
+    }
+
     private fun signOut() {
-        setState { copy(isSigningOut = true, unsentChanges = null) }
+        setState { copy(isSigningOut = true, unsentChanges = null, everywhereFailed = false) }
         viewModelScope.launch(context) {
+            var unconfirmed: String? = null
+            if (everywhere) {
+                val ended = logout.endAllSessions()
+                if (ended is Result.Error) {
+                    if (ended.error !is NetworkError.Unauthorized) {
+                        setState { copy(isSigningOut = false, everywhereFailed = true) }
+                        return@launch
+                    }
+                    // This session is over already, so this device is cleared as was asked.
+                    unconfirmed = "security.everywhere_unconfirmed"
+                }
+            }
             // The session is gone even when this reports an error; only local data may remain.
             val failed = logout() is Result.Error
             setState {
                 copy(
                     isSignedOut = true,
-                    signOutProblem = "account.sign_out_incomplete".takeIf { failed },
+                    signOutProblem = if (failed) "account.sign_out_incomplete" else unconfirmed,
                 )
             }
         }
