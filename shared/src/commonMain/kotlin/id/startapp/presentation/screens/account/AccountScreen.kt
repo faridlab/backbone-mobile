@@ -80,22 +80,25 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth()) {
-                Profile(component, main.user)
-                Security(component, state)
+                if (main.isGuest) {
+                    SignInCard(component::signIn)
+                } else {
+                    Profile(component, main.user)
+                    Security(component, state)
+                }
                 if (shell.account.showAppearance) AppearanceChoice(component)
                 if (shell.account.showLanguage) LanguageChoice(component)
-                Sync(component.sync, isOnline)
+                if (!main.isGuest) Sync(component.sync, isOnline)
                 main.settings.forEach { section ->
                     Heading(words(section.title))
                     section.items.forEach { item -> Row(words(item.label), onClick = { component.open(item.id) }) }
                 }
                 About(shell.brand.name, component.dependencies.version, shell.account.aboutLinks)
-                TertiaryButton(
-                    text = words("account.sign_out"),
-                    onClick = { component.viewModel.onIntent(AccountIntent.SignOut) },
-                    enabled = !state.isSigningOut,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                )
+                if (!main.isGuest) {
+                    SignOutButton(enabled = !state.isSigningOut) {
+                        component.viewModel.onIntent(AccountIntent.SignOut)
+                    }
+                }
             }
         }
     }

@@ -4,11 +4,22 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.domain.auth.entity.User
+import id.startapp.presentation.navigation.AppNavigator
+import id.startapp.presentation.navigation.PendingAction
 import id.startapp.presentation.screens.home.ScreenOpener
 import kotlinx.coroutines.flow.Flow
 
 /** How many tabs a product can add. With the inbox on, that makes the five a bottom bar holds. */
 private const val PRODUCT_TABS = 2
+
+/** Who may see the app. */
+enum class Access {
+    /** Nothing shows before signing in. */
+    SignInFirst,
+
+    /** Guests get the tabs too, and are asked to sign in only for what needs a session. */
+    Guest,
+}
 
 /**
  * How an app looks and what it adds to the skeleton. The default shows the skeleton as it is; a
@@ -22,7 +33,11 @@ private const val PRODUCT_TABS = 2
  * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  * @property account what the Account tab shows of the product's
  * @property auth which screens Login leads to
+ * @property access whether guests may use the app
+ * @property onPendingAction does what a screen asked the session gate for. It runs on the main thread
+ * and the navigator it gets is the app's
  */
+@Suppress("LongParameterList") // Everything a product sets, each with a default and passed by name.
 class AppShell(
     val brand: Brand = Brand(),
     val tabs: List<AppTab> = emptyList(),
@@ -32,6 +47,8 @@ class AppShell(
     val auth: AuthOptions = AuthOptions(),
     val home: ScreenOpener? = null,
     val covers: Map<String, ScreenOpener> = emptyMap(),
+    val access: Access = Access.SignInFirst,
+    val onPendingAction: (PendingAction, AppNavigator) -> Unit = { _, _ -> },
 ) {
     init {
         val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"
@@ -140,12 +157,14 @@ data class SettingsSection(val title: String, val items: List<SettingsItem>)
  * @property label a key of the words table, or the text itself
  * @property screen builds the screen; its `onClose` returns to Account
  * @property permission what the user needs to see the item; null shows it to all
+ * @property showToGuest offers the item also to someone who is not signed in, where guests are let in
  */
 data class SettingsItem(
     val id: String,
     val label: String,
     val screen: ScreenOpener,
     val permission: String? = null,
+    val showToGuest: Boolean = false,
 )
 
 /** A page Account opens in the browser. [label] is a key of the words table, or the text itself. */

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalDecomposeApi::class)
+
 package id.startapp
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +61,6 @@ private fun startServices() {
 /**
  * The view controller that hosts the Compose UI. Call [initKoinIOS] first.
  */
-@OptIn(ExperimentalDecomposeApi::class)
 fun MainViewController(): UIViewController {
     // Created outside the composition, so recomposition keeps the same navigation state.
     // It follows the application's foreground and background transitions.

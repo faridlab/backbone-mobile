@@ -13,6 +13,7 @@ import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class MainState(
@@ -26,37 +27,63 @@ data class MainState(
     /** The product's settings the user may see; no section is empty. */
     val settings: List<SettingsSection> = emptyList(),
     val permissions: List<String>? = null,
+    /** Nobody is signed in, where guests are let in. */
+    val isGuest: Boolean = false,
 ) : UiState
 
-sealed interface MainIntent : UiIntent
+sealed interface MainIntent : UiIntent {
+    /** Somebody signed in, or the session ended. */
+    data class SessionChanged(val isSignedIn: Boolean) : MainIntent
+}
 
 sealed interface MainEffect : UiEffect
 
-/** Who is signed in, and what of the app they may see. */
+/**
+ * Who is signed in, and what of the app they may see.
+ *
+ * @param loadsAtStart reads the signed-in user at once; off where guests are let in, where it waits to
+ * be told whether there is a session
+ */
 class MainViewModel(
     private val allEntries: List<HomeEntry>,
     private val allTabs: List<AppTab>,
     private val getCurrentUser: GetCurrentUserUseCase,
-    context: CoroutineContext = Dispatchers.Main.immediate,
+    private val context: CoroutineContext = Dispatchers.Main.immediate,
     private val allSettings: List<SettingsSection> = emptyList(),
+    loadsAtStart: Boolean = true,
 ) : BaseViewModel<MainState, MainIntent, MainEffect>() {
 
+    private var loadedFor: Boolean? = null
+    private var loading: Job? = null
+
     init {
-        viewModelScope.launch(context) {
+        if (loadsAtStart) load(isSignedIn = true)
+    }
+
+    private fun load(isSignedIn: Boolean) {
+        loadedFor = isSignedIn
+        loading?.cancel()
+        loading = viewModelScope.launch(context) {
             // The profile route belongs to the host app and may not exist. Without it the grants
             // are unknown, which hides nothing: the server still checks every request.
-            val user = (getCurrentUser() as? Result.Success)?.data
-            val permissions = user?.permissions
+            val user = if (isSignedIn) (getCurrentUser() as? Result.Success)?.data else null
+            // A guest has no grants, so whatever asks for a permission is hidden.
+            val permissions = if (isSignedIn) user?.permissions else emptyList()
             setState {
                 copy(
                     isLoading = false,
+                    isGuest = !isSignedIn,
                     user = user,
                     permissions = permissions,
                     entries = allEntries.filter { hasPermission(permissions, it.permission) },
                     tabs = allTabs.filter { isShown(permissions, it.permission) },
                     settings = allSettings
                         .map { section ->
-                            section.copy(items = section.items.filter { isShown(permissions, it.permission) })
+                            section.copy(
+                                items = section.items.filter {
+                                    isShown(permissions, it.permission) && (isSignedIn || it.showToGuest)
+                                },
+                            )
                         }
                         .filter { it.items.isNotEmpty() },
                 )
@@ -70,5 +97,9 @@ class MainViewModel(
 
     override fun initialState() = MainState()
 
-    override fun handleIntent(intent: MainIntent) = Unit
+    override fun handleIntent(intent: MainIntent) {
+        when (intent) {
+            is MainIntent.SessionChanged -> if (intent.isSignedIn != loadedFor) load(intent.isSignedIn)
+        }
+    }
 }

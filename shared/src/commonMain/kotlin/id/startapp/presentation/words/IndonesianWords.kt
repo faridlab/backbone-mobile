@@ -51,6 +51,7 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "common.cancel" to "Batal",
     "common.clear" to "Hapus",
     "common.clear_search" to "Hapus pencarian",
+    "common.close" to "Tutup",
     "common.collapse" to "Tutup",
     "common.expand" to "Buka",
     "common.hide_password" to "Sembunyikan kata sandi",
@@ -172,6 +173,8 @@ internal val indonesianWords: Map<String, String> = mapOf(
 
     // Account: profile and settings
     "account.profile_unavailable" to "Detail profil belum bisa ditampilkan.",
+    "account.guest_title" to "Anda belum masuk",
+    "account.guest_body" to "Masuk untuk melihat akun Anda.",
     "account.signed_in" to "Sudah masuk",
     "settings.about" to "Tentang",
     "settings.about.link_failed" to "Tautan tidak bisa dibuka.",

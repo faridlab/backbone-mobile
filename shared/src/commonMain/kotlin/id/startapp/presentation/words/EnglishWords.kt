@@ -51,6 +51,7 @@ internal val englishWords: Map<String, String> = mapOf(
     "common.cancel" to "Cancel",
     "common.clear" to "Clear",
     "common.clear_search" to "Clear search",
+    "common.close" to "Close",
     "common.collapse" to "Collapse",
     "common.expand" to "Expand",
     "common.hide_password" to "Hide password",
@@ -172,6 +173,8 @@ internal val englishWords: Map<String, String> = mapOf(
 
     // Account: profile and settings
     "account.profile_unavailable" to "Profile details are not available right now.",
+    "account.guest_title" to "You are not signed in",
+    "account.guest_body" to "Sign in to see your account.",
     "account.signed_in" to "Signed in",
     "settings.about" to "About",
     "settings.about.link_failed" to "The link could not be opened.",

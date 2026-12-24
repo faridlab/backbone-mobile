@@ -53,6 +53,7 @@ class LoginLinks(
  * The screens of someone who is not signed in, with the navigation between them.
  *
  * @param message why sign-in is showing, as a key of the words table
+ * @param onCancel leaves sign-in without signing in; null where there is nothing to go back to
  */
 class AuthComponent(
     componentContext: ComponentContext,
@@ -60,6 +61,7 @@ class AuthComponent(
     private val dependencies: AuthDependencies,
     private val onSignedIn: () -> Unit,
     private val context: CoroutineContext,
+    val onCancel: (() -> Unit)? = null,
 ) : ComponentContext by componentContext {
 
     /** Saved with the app's state, so it must never hold a password, a code or a token. */

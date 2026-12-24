@@ -118,6 +118,10 @@ class AccountComponent(
         navigation.pushNew(Config.ChangePassword)
     }
 
+    fun signIn() {
+        navigator.signIn()
+    }
+
     fun openTwoFactor() {
         if (offersTwoFactor) navigation.pushNew(Config.TwoFactor)
     }

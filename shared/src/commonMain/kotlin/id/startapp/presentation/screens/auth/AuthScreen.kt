@@ -12,7 +12,7 @@ fun AuthScreen(component: AuthComponent) {
         animation = backGestureAnimation(component.backHandler, component::back),
     ) { created ->
         when (val child = created.instance) {
-            is AuthComponent.Child.Login -> LoginScreen(child.viewModel, child.links)
+            is AuthComponent.Child.Login -> LoginScreen(child.viewModel, child.links, component.onCancel)
             is AuthComponent.Child.Form -> AuthFormScreen(child.viewModel, child.back, child.intro, child.termsUrl)
         }
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -28,11 +29,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,6 +53,7 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import id.startapp.presentation.navigation.backGestureAnimation
 import id.startapp.presentation.screens.account.AccountScreen
+import id.startapp.presentation.screens.auth.AuthScreen
 import id.startapp.presentation.screens.home.HomeScreen
 import id.startapp.presentation.screens.inbox.InboxScreen
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
@@ -63,6 +70,9 @@ private class TabItem(
     /** The words that read [count] out. */
     val countKey: String = "tabs.badge_count",
 )
+
+/** Keeps a message clear of the bottom bar. */
+private val NOTICE_ABOVE_BAR = 80.dp
 
 /** Above this the badge says only that there are more. */
 private const val BADGE_MAX = 99
@@ -96,7 +106,7 @@ fun MainScreen(component: MainComponent) {
         LoadingScreen()
         return
     }
-    val unread = component.inbox?.let { inbox ->
+    val unread = component.inbox?.takeUnless { state.isGuest }?.let { inbox ->
         val inboxState by inbox.state.collectAsState()
         inboxState.unreadCount
     }
@@ -110,7 +120,22 @@ fun MainScreen(component: MainComponent) {
         val hidden = if (isCovered) Modifier.clearAndSetSemantics {} else Modifier
         Tabs(component, items, selected, isOnline, hidden)
         Covers(component, isOnline)
+        Notice(component, Modifier.align(Alignment.BottomCenter))
     }
+}
+
+@Composable
+private fun Notice(component: MainComponent, modifier: Modifier) {
+    val notice by component.notice.message.collectAsState()
+    val host = remember { SnackbarHostState() }
+    val words = LocalWords.current
+    LaunchedEffect(notice) {
+        notice?.let {
+            host.showSnackbar(words(it))
+            component.notice.shown()
+        }
+    }
+    SnackbarHost(host, modifier.safeDrawingPadding().padding(bottom = NOTICE_ABOVE_BAR))
 }
 
 @Composable
@@ -165,6 +190,9 @@ private fun Covers(component: MainComponent, isOnline: Boolean) {
     ) { created ->
         when (val child = created.instance) {
             MainComponent.CoverChild.None -> Unit
+            is MainComponent.CoverChild.SignIn -> Surface(Modifier.fillMaxSize()) {
+                AuthScreen(child.component)
+            }
             is MainComponent.CoverChild.Screen -> Surface(Modifier.fillMaxSize()) {
                 BelowOfflineBanner(isOnline) { child.content.Content() }
             }
