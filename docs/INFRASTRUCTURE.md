@@ -101,7 +101,7 @@ All three are called from `MobileApplication.onCreate` / `initKoinIOS`. Leaving 
 `PushNotificationManager` (expect/actual) handles registration + token caching. It's initialized in `MobileApplication` but Firebase Messaging is disabled by default. To enable:
 
 1. Drop `google-services.json` into `android/`.
-2. Uncomment the `google-services` plugin and `firebase-messaging` dep in `android/build.gradle.kts`.
+2. Add the `com.google.gms.google-services` plugin and the `firebase-messaging` dependency to `gradle/libs.versions.toml` and `android/build.gradle.kts`. The skeleton ships neither.
 3. Uncomment the `<service>` entry for `BackboneFirebaseMessagingService` in `AndroidManifest.xml` — and restore the service file (deleted in the skeleton). A minimal implementation is:
    ```kotlin
    class BackboneFirebaseMessagingService : FirebaseMessagingService() {

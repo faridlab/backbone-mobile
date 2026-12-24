@@ -84,14 +84,14 @@ local.properties                       # API_BASE_URL, GOOGLE_MAPS_API_KEY, etc.
 
 ## Tech stack (non-negotiable)
 
-- **Kotlin Multiplatform** (Gradle 8.13+); Kotlin 2.x.
+- **Kotlin Multiplatform**; versions move together, see `gradle/libs.versions.toml`.
 - **Compose Multiplatform** + **Material 3**.
 - **Ktor client** — OkHttp engine on Android, Darwin engine on iOS.
 - **SQLDelight 2.x** for persistence; migrations in `.sq` files.
 - **Koin 4.x** for DI.
 - **Decompose 3.x** for navigation.
 - **Android**: minSdk 24, targetSdk 35; WorkManager for background jobs.
-- **iOS**: Xcode 15+; keychain for secrets.
+- **iOS**: Xcode 26.4; arm64 devices and simulators only (no Intel simulator); keychain for secrets.
 
 ## Common tasks
 

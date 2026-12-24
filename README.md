@@ -34,14 +34,14 @@ the `metaphor add module ... --to backbone` generator lands (or by hand).
 - **Infrastructure**:
   - Ktor HTTP client factory (authenticated + unauthenticated) with token refresh
   - SQLDelight DB (core tables only: `Todo`, cache, sync outbox/history/conflict, media cache)
-  - DataStore / SharedPreferences / Keychain storage abstraction
+  - SharedPreferences / Keychain storage abstraction
   - Auth repo skeleton with biometric support
   - Sync engine (`OutboxManager`, `SyncEngine`, `SyncWorker`, `VersionTracker`)
   - Monitoring (`CrashReporter`, `Analytics`, `PerformanceMonitor`) as no-op stubs
   - Connectivity monitor, feature flags, crypto/cache encryptor
 - **Presentation**: theme + a reusable Compose component library (inputs, cards,
   charts, feedback, media, tree, etc.). Entry screen is a bare "Backbone" label.
-- **Config**: Detekt rules, gradle wrapper 8.13, Kotlin 2.x, Compose Multiplatform
+- **Config**: Detekt rules, gradle wrapper 9.7, Kotlin 2.4, Compose Multiplatform
 
 ## What is NOT in the skeleton
 
@@ -49,9 +49,8 @@ the `metaphor add module ... --to backbone` generator lands (or by hand).
 - No business screens (orders, inventory, settings, notifications, dashboards, …)
 - No navigation graph — only `MainActivity` renders a single placeholder Compose screen
 - No Xcode project — bring your own `iosApp.xcodeproj` that links `shared.framework`
-- No `google-services.json` — the google-services plugin and firebase-messaging
-  dep are commented out in `android/build.gradle.kts`; re-enable once you add your
-  own file
+- No `google-services.json` — and no Firebase dependency; see
+  [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md#push-notifications) to add push
 - No OAuth, no role/permission gating, no session context
 
 ## Known carry-over issues
@@ -87,3 +86,4 @@ GOOGLE_MAPS_API_KEY=your_key_here
 ```
 
 Android emulator defaults to `http://10.0.2.2:3000` (the emulator host loopback).
+A release build has no default: it stops until `API_BASE_URL` is an `https://` address.

@@ -73,9 +73,15 @@ Create an Xcode app project and add `shared.framework` to Framework Search Paths
 
 Values are resolved in this order (later wins):
 
-1. `gradle.properties` (committed defaults)
+1. Defaults in `android/build.gradle.kts` (debug builds only)
 2. `local.properties` (developer overrides, gitignored)
-3. Environment variables picked up by `project.findProperty(...)`
+3. Gradle properties: `-PAPI_BASE_URL=...` or the environment variable `ORG_GRADLE_PROJECT_API_BASE_URL`
+
+A release build has no default API address. It stops with an error until `API_BASE_URL` is an `https://` address:
+
+```bash
+./gradlew :android:assembleRelease -PAPI_BASE_URL=https://api.example.com
+```
 
 Exposed to Kotlin via `BuildConfig`:
 
@@ -92,15 +98,13 @@ Exposed to Kotlin via `BuildConfig`:
 ./gradlew :android:lint          # Android lint
 ```
 
-`detekt` and `lint` are best-effort in the skeleton — the shared rule set is inherited from the upstream mobileapp.
+`detekt` fails only on new findings; the ones that already existed are listed in `config/detekt/baseline.xml`. After fixing some of them, refresh the list with `./gradlew :shared:detektBaseline`. `.github/workflows/ci.yml` runs detekt, the unit tests and both platform builds on every pull request.
 
 ## Troubleshooting
 
-**`org.gradle.java.home must point to a JDK`** — comment out the `org.gradle.java.home` line in `gradle.properties`, or update its path. Gradle 8.x auto-detects JDKs on standard paths.
+**`org.gradle.java.home must point to a JDK`** — comment out the `org.gradle.java.home` line in `gradle.properties`, or update its path. Gradle auto-detects JDKs on standard paths.
 
 **`Unresolved reference 'Volatile'`** — you're on an older Kotlin. The skeleton targets Kotlin 2.x where `@Volatile` moved to `kotlin.concurrent.Volatile`.
-
-**`google-services plugin failed`** — the plugin is disabled by default (commented out in `android/build.gradle.kts`). Leave it commented until you drop in a real `google-services.json`.
 
 **Out-of-memory during build** — bump `gradle.properties`:
 ```properties
