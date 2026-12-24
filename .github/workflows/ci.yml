@@ -1,0 +1,100 @@
+# Checks every pull request, and main after each merge.
+#
+# The three jobs run side by side, so a failure names the part that broke:
+#   checks   static analysis, unit tests and the generated-file size limit
+#   android  the debug APK still builds
+#   ios      the shared code compiles for iOS and passes the same unit tests there
+#
+# Run the same thing locally:
+#   ./gradlew :shared:detekt :shared:testDebugUnitTest :shared:checkGeneratedFileSizes
+#   ./gradlew :android:assembleDebug
+#   ./gradlew :shared:iosSimulatorArm64Test      (Mac with Apple silicon only)
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # gradle.properties gives Gradle and the Kotlin compiler 6 GB each, sized for a developer
+  # machine. One shared 4 GB process fits the hosted runners.
+  GRADLE_FLAGS: >-
+    -Dorg.gradle.jvmargs=-Xmx4g
+    -Pkotlin.compiler.execution.strategy=in-process
+    --continue --console=plain
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Analyse and test
+        run: ./gradlew $GRADLE_FLAGS :shared:detekt :shared:testDebugUnitTest :shared:checkGeneratedFileSizes
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Build the debug APK
+        run: ./gradlew $GRADLE_FLAGS :android:assembleDebug
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The Kotlin version in gradle/libs.versions.toml is tested against this Xcode.
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Cache the Kotlin/Native compiler
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Test on the iOS simulator
+        run: ./gradlew $GRADLE_FLAGS :shared:iosSimulatorArm64Test

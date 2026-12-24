@@ -130,12 +130,4 @@ Kover (or Jacoco for Android) isn't wired yet. When you add it, target `shared/c
 
 ## Continuous integration
 
-A reasonable CI job:
-
-```yaml
-- uses: actions/setup-java@v4
-  with: { distribution: temurin, java-version: 17 }
-- run: ./gradlew --no-daemon detekt :shared:allTests :android:testDebugUnitTest :android:assembleDebug
-```
-
-Cache `~/.gradle/caches` and `~/.konan` (Kotlin/Native deps). First build is ~15 min uncached; cached builds run in 2–3 min.
+`.github/workflows/ci.yml` runs detekt, the unit tests, the Android build and the iOS simulator tests on every pull request.

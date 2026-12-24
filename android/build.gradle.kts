@@ -1,11 +1,11 @@
+import com.android.build.api.variant.BuildConfigField
 import org.gradle.jvm.toolchain.JavaLanguageVersion
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.plugin.compose)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.ksp)
-    // alias(libs.plugins.google.services) — re-enable when you add your own google-services.json
 }
 
 kotlin {
@@ -19,9 +19,20 @@ java {
     }
 }
 
+// Per-developer settings. Gradle does not read local.properties by itself.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+// A Gradle property (-P on the command line, or ORG_GRADLE_PROJECT_<name> on a build server)
+// wins over local.properties, so one build can override a developer's own settings.
+fun setting(name: String): String? =
+    (project.findProperty(name) as String? ?: localProperties.getProperty(name))?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "id.startapp"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "id.startapp"
@@ -36,14 +47,11 @@ android {
             useSupportLibrary = true
         }
 
-        // Build config fields — override via local.properties: API_BASE_URL=http://YOUR_IP:3000
-        buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "http://10.0.2.2:3000"}\"")
-        buildConfigField("String", "GRPC_WEB_URL", "\"${project.findProperty("GRPC_WEB_URL") ?: "http://10.0.2.2:50051"}\"")
+        buildConfigField("String", "GRPC_WEB_URL", "\"${setting("GRPC_WEB_URL") ?: "http://10.0.2.2:50051"}\"")
 
-        // Google Maps API Key - set in gradle.properties or local.properties
+        // Google Maps API key: set GOOGLE_MAPS_API_KEY in local.properties.
         // Get your API key from: https://console.cloud.google.com/apis/credentials
-        val mapsApiKey = project.findProperty("GOOGLE_MAPS_API_KEY") ?: ""
-        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = mapsApiKey
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = setting("GOOGLE_MAPS_API_KEY") ?: ""
     }
 
     buildTypes {
@@ -54,14 +62,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "https://api.production.com"}\"")
         }
         debug {
             isDebuggable = true
             applicationIdSuffix = ".debug"
             // Default: 10.0.2.2 = host machine from Android emulator
             // For physical devices, set API_BASE_URL in local.properties
-            buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "http://10.0.2.2:3000"}\"")
+            buildConfigField("String", "API_BASE_URL", "\"${setting("API_BASE_URL") ?: "http://10.0.2.2:3000"}\"")
         }
     }
 
@@ -88,23 +95,11 @@ android {
         implementation(project(":shared"))
 
         // Compose
-        implementation(libs.compose.ui)
-        implementation(libs.compose.ui.tooling.preview)
         implementation(libs.compose.material3)
-        implementation(libs.compose.activity)
-        debugImplementation(libs.compose.ui.tooling)
+        implementation(libs.androidx.activity.compose)
 
         // AndroidX
         implementation(libs.androidx.core.ktx)
-        implementation(libs.androidx.lifecycle.runtime)
-        implementation(libs.androidx.appcompat)
-
-        // Security - EncryptedSharedPreferences for secure token storage
-        implementation("androidx.security:security-crypto:1.1.0-alpha06")
-
-        // Firebase — re-enable when you add your own google-services.json
-        // implementation(platform(libs.firebase.bom))
-        // implementation(libs.firebase.messaging)
 
         // Koin
         implementation(libs.koin.android)
@@ -120,3 +115,22 @@ android {
     }
 }
 
+// A release without its own API address would ship pointing at a server that is not yours, so
+// it must be given one. The check runs only when a release is built; debug builds never see it.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.buildConfigFields?.put(
+            "API_BASE_URL",
+            provider {
+                val url = setting("API_BASE_URL")
+                if (url == null || !url.startsWith("https://")) {
+                    throw GradleException(
+                        "A release build needs API_BASE_URL set to an https:// address, but it is " +
+                            "${url ?: "not set"}. Pass -PAPI_BASE_URL=https://... or set it in local.properties."
+                    )
+                }
+                BuildConfigField("String", "\"$url\"", null)
+            }
+        )
+    }
+}

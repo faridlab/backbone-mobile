@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude sensitive files from backup -->
-    <exclude domain="sharedpref" path="auth_tokens.xml" />
-    <exclude domain="database" path="app_database.db" />
+    <!-- Session tokens. Their key stays in the device's keystore, so a restored copy could not
+         be decrypted anyway. -->
+    <exclude domain="sharedpref" path="secure_prefs.xml" />
+    <!-- Cached server data and queued changes. SQLite keeps recent writes in the side files. -->
+    <exclude domain="database" path="backbone.db" />
+    <exclude domain="database" path="backbone.db-journal" />
+    <exclude domain="database" path="backbone.db-wal" />
+    <exclude domain="database" path="backbone.db-shm" />
 </full-backup-content>

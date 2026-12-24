@@ -21,8 +21,8 @@ import org.koin.mp.KoinPlatform
  * Android Application entry. Initializes Koin and bootstraps monitoring/sync.
  *
  * Firebase push is wired up but left disabled in the skeleton. To enable,
- * add `google-services.json`, re-enable the google-services plugin and
- * firebase-messaging dep in android/build.gradle.kts, and register a real
+ * add `google-services.json`, add the google-services plugin and the
+ * firebase-messaging dependency to android/build.gradle.kts, and register a real
  * [PushNotificationManager.tokenProvider] that resolves the FCM token.
  */
 class MobileApplication : Application() {

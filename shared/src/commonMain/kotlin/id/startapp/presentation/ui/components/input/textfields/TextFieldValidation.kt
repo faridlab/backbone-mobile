@@ -1,12 +1,9 @@
 package id.startapp.presentation.ui.components.input.textfields
 
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.text.input.KeyboardType
-import org.jetbrains.compose.resources.StringResource
 
 /**
  * Common validation patterns and utilities for specialized text fields

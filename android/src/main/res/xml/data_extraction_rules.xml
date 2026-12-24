@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Same exclusions as backup_rules.xml, which Android 11 and older read instead. -->
     <cloud-backup>
-        <!-- Exclude sensitive data from cloud backup -->
-        <exclude domain="sharedpref" path="auth_tokens.xml" />
-        <exclude domain="database" path="app_database.db" />
+        <exclude domain="sharedpref" path="secure_prefs.xml" />
+        <exclude domain="database" path="backbone.db" />
+        <exclude domain="database" path="backbone.db-journal" />
+        <exclude domain="database" path="backbone.db-wal" />
+        <exclude domain="database" path="backbone.db-shm" />
     </cloud-backup>
     <device-transfer>
-        <!-- Exclude sensitive data from device transfer -->
-        <exclude domain="sharedpref" path="auth_tokens.xml" />
-        <exclude domain="database" path="app_database.db" />
+        <exclude domain="sharedpref" path="secure_prefs.xml" />
+        <exclude domain="database" path="backbone.db" />
+        <exclude domain="database" path="backbone.db-journal" />
+        <exclude domain="database" path="backbone.db-wal" />
+        <exclude domain="database" path="backbone.db-shm" />
     </device-transfer>
 </data-extraction-rules>
