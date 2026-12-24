@@ -41,7 +41,7 @@ open ios/iosApp.xcodeproj
   - Monitoring (`CrashReporter`, `Analytics`, `PerformanceMonitor`) as no-op stubs
   - Connectivity monitor, feature flags, encryption of locally stored records
 - **Presentation**: theme + a reusable Compose component library (inputs, cards,
-  charts, feedback, media, tree, etc.), sign-in and home screens, and list, detail
+  charts, feedback, media, tree, etc.), sign-in, home and account screens in a tabbed layout, and list, detail
   and form screens for registered records
 - **Config**: Detekt rules, gradle wrapper 9.7, Kotlin 2.4, Compose Multiplatform
 

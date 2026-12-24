@@ -69,7 +69,8 @@ id.startapp
 │
 └── presentation/          UI
     ├── root/              app root and navigation
-    ├── screens/           sign-in and home
+    ├── shell/             what a product adds: brand, tabs, intro pages (APP_LAYOUT.md)
+    ├── screens/           onboarding, sign-in, the tabs, home and account
     ├── resource/          list, detail and form screens for registered records
     ├── ui/theme/          BackboneTheme, brand colors, BackboneTypography, shape and spacing constants
     ├── ui/components/     Compose library (inputs, cards, charts, map, media…)
@@ -132,7 +133,8 @@ The skeleton does not ship any concrete `SyncHandler`. Modules add their own by 
 - `repositoryModule`: UserProfileCache, AuthRepositoryImpl, TodoRepositoryImpl
 - `useCaseModule`: the auth use cases
 - `resourceModule`: the records the CRUD screens offer
-- `presentationModule`: what Home shows
+- `presentationModule`: what Home shows, the words and the default `AppShell`
+- `productModule`: empty; a product's own definitions, loaded last so that they replace these
 
 New modules add their own Koin modules in `initKoin { modules(…) }` — see [ADDING_A_MODULE.md](ADDING_A_MODULE.md).
 

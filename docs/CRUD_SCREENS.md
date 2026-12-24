@@ -74,7 +74,7 @@ koin.get<ResourceRegistry>().registerBuckets(koin.get(), koin.get(), koin.get())
 
 ## Words and languages
 
-The text of the sign-in, Home, list, detail and form screens comes from one table in
+The text of the sign-in, Home, Account, list, detail and form screens comes from one table in
 `presentation/words/`, in English (`EnglishWords.kt`) and Indonesian (`IndonesianWords.kt`). The
 language is the person's saved choice, else the device's, else English.
 
@@ -115,7 +115,7 @@ a new key, so then both records can exist.
 ## Show the screens
 
 Home lists every registered resource the user may read and opens its screens, so there is nothing
-more to write. To open them from another place:
+more to write. A resource can also have a tab of its own ([APP_LAYOUT.md](APP_LAYOUT.md)). To open them from another place:
 
 ```kotlin
 val component = ResourceComponent(componentContext, registry.find("bucket")!!, can, onClose = { /* leave */ })
