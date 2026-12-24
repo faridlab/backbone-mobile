@@ -1,0 +1,8 @@
+# Risk register
+
+Changes to auth, permissions, data erasure or a shared contract, each with the check that proves it.
+The weekly full run checks the open lines first and clears them.
+
+| Date | What changed | Proven by |
+|---|---|---|
+| 2026-12-24 | Sign-in follows the backend's public auth routes (JSON bodies, two-factor answer, logout revokes the session). The access token's real lifetime is stored, a refused token is refreshed, and only a 400 or 401 from the refresh endpoint ends the session. Debug logs hold no tokens or passwords. | `AuthApiClientTest`, `AuthenticatedHttpClientTest`, `SecureTokenStorageTest`, `AuthRepositoryImplTest`. Open: iOS storage is not compiled yet, and no walk against a running backend was done. |
