@@ -73,7 +73,7 @@ class OutboxManager(
     }
 
     /**
-     * Get all pending entries ordered by priority.
+     * Get all pending entries, most urgent first; entries for one record keep their order.
      */
     fun getPending(): List<OutboxEntry> = outboxDao.getPending()
 
@@ -86,6 +86,13 @@ class OutboxManager(
      * Mark an entry as syncing (in progress).
      */
     fun markSyncing(id: String) = outboxDao.markSyncing(id)
+
+    /**
+     * Put entries that were being sent back in the queue, without counting a retry.
+     *
+     * Only safe while no sync cycle is sending: an entry in flight would be sent again.
+     */
+    fun returnSyncingToPending() = outboxDao.returnSyncingToPending()
 
     /**
      * Mark an entry as successfully synced.

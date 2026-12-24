@@ -24,12 +24,28 @@ CREATE INDEX IF NOT EXISTS idx_outbox_status ON sync_outbox(status);
 CREATE INDEX IF NOT EXISTS idx_outbox_priority ON sync_outbox(priority DESC, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_outbox_entity ON sync_outbox(entity_type, entity_id);
 
--- Get all pending entries ordered by priority (highest first), then creation time
+-- Get all pending entries, most urgent first (a lower priority number is more
+-- urgent), then oldest first.
+--
+-- Operations on one record must reach the server in the order they were made: an
+-- urgent status change cannot overtake the less urgent CREATE it depends on. Each
+-- entry is therefore as urgent as the most urgent later entry for the same record.
+-- rowid (insertion order) separates entries written in the same millisecond.
 selectPending:
 SELECT *
 FROM sync_outbox
 WHERE status = 'pending'
-ORDER BY priority DESC, created_at ASC;
+ORDER BY (
+    SELECT MIN(later.priority)
+    FROM sync_outbox AS later
+    WHERE later.status = 'pending'
+      AND later.entity_type = sync_outbox.entity_type
+      AND later.entity_id = sync_outbox.entity_id
+      AND (
+          later.created_at > sync_outbox.created_at
+          OR (later.created_at = sync_outbox.created_at AND later.rowid >= sync_outbox.rowid)
+      )
+) ASC, created_at ASC, rowid ASC;
 
 -- Get pending entries for a specific entity (causal ordering)
 selectPendingForEntity:
@@ -43,7 +59,7 @@ selectByStatus:
 SELECT *
 FROM sync_outbox
 WHERE status = ?
-ORDER BY priority DESC, created_at ASC;
+ORDER BY priority ASC, created_at ASC;
 
 -- Count entries by status
 countByStatus:
@@ -85,6 +101,12 @@ markSyncing:
 UPDATE sync_outbox
 SET status = 'syncing'
 WHERE id = ?;
+
+-- Put entries that were being sent back in the queue
+returnSyncingToPending:
+UPDATE sync_outbox
+SET status = 'pending'
+WHERE status = 'syncing';
 
 -- Delete all synced entries (cleanup)
 deleteSynced:

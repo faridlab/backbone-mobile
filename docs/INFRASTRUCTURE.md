@@ -78,6 +78,8 @@ Offline-first pattern, driven by three pieces:
 2. **`SyncEngine`** — wakes on connectivity change or timer, dispatches each outbox row to the `SyncHandler` registered for that entity type via `SyncEntityRegistry`.
 3. **`SyncEntityRegistry`** — an empty registry in the skeleton. Modules call `register(MyEntitySyncHandler(...))` at startup.
 
+Entries go out most urgent first (lowest priority number), but changes to one record always keep their order. Each push carries a key that stays the same when the entry is sent again: override the `push(..., idempotencyKey)` overload in your handler and send the key as the `Idempotency-Key` header, or a lost response can make the server apply a change twice.
+
 `SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS uses the app lifecycle hooks from `Main_ios.kt`.
 
 `SyncStateHolder` exposes a `StateFlow<SyncState>` that UI can `collectAsState()` to show pending counts and spinners.

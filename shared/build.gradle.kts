@@ -151,6 +151,7 @@ kotlin {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotest.assertions)
                 implementation(libs.mockk) // JVM-only
+                implementation(libs.sqldelightJvmDriver) // in-memory database for the sync tests
             }
         }
 

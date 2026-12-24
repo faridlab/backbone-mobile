@@ -41,7 +41,8 @@ class OutboxDao {
     }
 
     /**
-     * Get all pending entries ordered by priority (highest first), then creation time.
+     * Get all pending entries, most urgent first (lowest priority number), then oldest first.
+     * Entries for the same record always keep the order they were made in.
      */
     fun getPending(): List<OutboxEntry> {
         return queries.selectPending().executeAsList().map { it.toOutboxEntry() }
@@ -86,6 +87,13 @@ class OutboxDao {
      */
     fun markSyncing(id: String) {
         queries.markSyncing(id)
+    }
+
+    /**
+     * Put every entry marked as syncing back to pending, without counting a retry.
+     */
+    fun returnSyncingToPending() {
+        queries.returnSyncingToPending()
     }
 
     /**
