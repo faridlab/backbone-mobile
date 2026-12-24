@@ -120,6 +120,32 @@ class OfflineFirstRepositoryCrudTest {
     }
 
     @Test
+    fun `fresh reads ask the server past a valid cache`() = runTest {
+        repository.list()
+        repository.findById("1")
+        repository.findAllFresh(1, 20, "created_at", true, emptyMap())
+        repository.findFreshById("1")
+        assertEquals(listOf("list", "one", "list", "one"), calls)
+    }
+
+    @Test
+    fun `a fresh list drops the other cached pages`() = runTest {
+        repository.findAll(2, 20, "created_at", true, emptyMap())
+        repository.findAllFresh(1, 20, "created_at", true, emptyMap())
+        repository.findAll(2, 20, "created_at", true, emptyMap())
+        assertEquals(listOf("list", "list", "list"), calls)
+    }
+
+    @Test
+    fun `a failed fresh list is an error and leaves the cache for later reads`() = runTest {
+        repository.list()
+        offline = true
+        assertIs<Result.Error>(repository.findAllFresh(1, 20, "created_at", true, emptyMap()))
+        assertIs<Result.Success<*>>(repository.list())
+        assertEquals(listOf("list", "list"), calls)
+    }
+
+    @Test
     fun `operations the subclass does not provide are errors`() = runTest {
         val readOnly: CrudRepository<Item> = ReadOnlyRepository()
         assertIs<Result.Error>(readOnly.create(Item("", "new")))
