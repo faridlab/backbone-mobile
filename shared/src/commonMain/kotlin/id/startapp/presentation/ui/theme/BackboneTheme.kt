@@ -60,6 +60,13 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = SurfaceGray100,
     onSurfaceVariant = TextSecondary,
 
+    // Bars, menus and dialogs; without these Material fills in its own purple tint
+    surfaceContainerLowest = SurfaceWhite,
+    surfaceContainerLow = SurfaceGray50,
+    surfaceContainer = SurfaceGray100,
+    surfaceContainerHigh = SurfaceGray100,
+    surfaceContainerHighest = SurfaceGray200,
+
     // Outline colors
     outline = SurfaceGray300,
     outlineVariant = SurfaceGray200,
@@ -83,14 +90,14 @@ private val LightColorScheme = lightColorScheme(
  */
 private val DarkColorScheme = darkColorScheme(
     // Primary colors - Brand Blue (adjusted for dark mode)
-    primary = BackboneBlueLight,
+    primary = InfoBlueLight,
     onPrimary = BackboneBlueDark,
     primaryContainer = BackboneBlueDark,
     onPrimaryContainer = BackboneBlueTint,
 
     // Secondary colors
-    secondary = BackboneBlue,
-    onSecondary = Color.White,
+    secondary = InfoBlueLight,
+    onSecondary = BackboneBlueDark,
     secondaryContainer = BackboneBlueDark,
     onSecondaryContainer = BackboneBlueTint,
 
@@ -115,6 +122,13 @@ private val DarkColorScheme = darkColorScheme(
     // Surface variants
     surfaceVariant = DarkBackgroundTertiary,
     onSurfaceVariant = SurfaceGray200,
+
+    // Bars, menus and dialogs; without these Material fills in its own purple tint
+    surfaceContainerLowest = DarkBackgroundPrimary,
+    surfaceContainerLow = DarkBackgroundSecondary,
+    surfaceContainer = DarkBackgroundSecondary,
+    surfaceContainerHigh = DarkBackgroundTertiary,
+    surfaceContainerHighest = DarkBackgroundTertiary,
 
     // Outline colors
     outline = SurfaceGray400,
