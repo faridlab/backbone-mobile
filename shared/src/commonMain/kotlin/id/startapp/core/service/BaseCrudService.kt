@@ -3,6 +3,7 @@ package id.startapp.core.service
 import id.startapp.core.logging.AppLogger
 import id.startapp.core.logging.TaggedLogger
 import id.startapp.core.mapper.BaseEntityMapper
+import id.startapp.core.mapper.MissingFieldException
 import id.startapp.core.usecase.CrudUseCases
 import id.startapp.core.validator.BaseEntityValidator
 import id.startapp.domain.types.NetworkError
@@ -67,7 +68,11 @@ abstract class BaseCrudService<E, DTO, FormData>(
             logger.i { "create: validation failed — ${errors.keys.joinToString()}" }
             return Result.Error(NetworkError.ValidationError(errors))
         }
-        return useCases.create(mapper.toEntity(formData)).map { mapper.toDto(it) }
+        val entity = when (val mapped = toEntity(formData)) {
+            is Result.Success -> mapped.data
+            is Result.Error -> return mapped
+        }
+        return useCases.create(entity).map { mapper.toDto(it) }
             .also { result ->
                 when (result) {
                     is Result.Success -> logger.i { "create: success" }
@@ -84,9 +89,13 @@ abstract class BaseCrudService<E, DTO, FormData>(
             logger.i { "update($id): validation failed — ${errors.keys.joinToString()}" }
             return Result.Error(NetworkError.ValidationError(errors))
         }
+        val entity = when (val mapped = toEntity(formData)) {
+            is Result.Success -> mapped.data
+            is Result.Error -> return mapped
+        }
         val existing = useCases.getById(id)
         if (existing is Result.Error) return existing
-        return useCases.update(id, mapper.toEntity(formData)).map { mapper.toDto(it) }
+        return useCases.update(id, entity).map { mapper.toDto(it) }
             .also { result ->
                 when (result) {
                     is Result.Success -> logger.i { "update($id): success" }
@@ -102,4 +111,12 @@ abstract class BaseCrudService<E, DTO, FormData>(
                 is Result.Error   -> logger.e(result.error) { "delete($id): failed" }
             }
         }
+
+    // A form may leave out a field the validator does not check. Report it on that field.
+    private fun toEntity(formData: FormData): Result<E> = try {
+        Result.Success(mapper.toEntity(formData))
+    } catch (e: MissingFieldException) {
+        logger.i { "form rejected: missing field '${e.field}'" }
+        Result.Error(NetworkError.ValidationError(mapOf(e.field to "required")))
+    }
 }
