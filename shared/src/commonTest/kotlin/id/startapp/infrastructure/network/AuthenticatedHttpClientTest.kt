@@ -12,9 +12,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.http.headersOf
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.toList
@@ -25,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -140,5 +145,29 @@ class AuthenticatedHttpClientTest {
         assertEquals(0, refreshCalls)
         assertEquals(staleToken, storage.storedToken)
         assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun `the log shows requests without the access token`() = runTest {
+        client().post("${ApiConfig.baseUrl}/orders") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"note":"ring twice"}""")
+        }
+
+        val log = logged.joinToString("\n")
+        assertTrue("ring twice" in log, "ordinary bodies stay in the debug log")
+        assertFalse("Bearer" in log)
+    }
+
+    @Test
+    fun `the log holds nothing of auth requests`() = runTest {
+        val client = client()
+        AuthApiClient(client).login("me@example.com", "hunter2")
+        client.getOrders()
+
+        val log = logged.joinToString("\n")
+        for (secret in listOf("hunter2", "refresh-1", "refresh-2", "stale", "fresh")) {
+            assertFalse(secret in log, "$secret was logged")
+        }
     }
 }
