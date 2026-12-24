@@ -143,7 +143,7 @@ instead; the opener gets the id `home`, and its `onClose` does nothing.
 
 `AppTab(badge = flow)` shows the flow's number on the tab while it is above zero. A number about
 somebody's data has to return to zero when their session ends; the skeleton cannot know what a
-product counts.
+product counts, so the product does it in `onSessionEnded`.
 
 ## Full screens
 
@@ -186,7 +186,12 @@ The default, `Access.SignInFirst`, shows nothing before sign-in. With `Access.Gu
   and removes what signing out removes. The screens are built again, so records open inside a tab and
   typed input are gone. A tab the guest may not see gives way to Home. After an expiry the app says so
   once.
-- Sync is asked for only while there is a session.
+- Sync is asked for only while there is a session, and the periodic background sync does nothing
+  without one.
+- `AppShell(onSessionEnded = { badges.clear() })` is where a product forgets what it holds about the
+  person in memory, in a singleton for instance. It runs on sign-out and when a session expires, in
+  both access modes, before the screens are built again and before anybody else can sign in. It also
+  runs at a start that finds the session ended while the app was closed.
 - Data a guest keeps in the local database does not survive signing in: the first sign-in clears the
   database, as it does for any user other than the one whose data it holds. A screen open to guests
   has to watch `isSignedIn` for what it shows about the person.
