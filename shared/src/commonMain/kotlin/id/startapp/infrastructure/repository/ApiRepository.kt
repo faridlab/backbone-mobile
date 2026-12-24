@@ -12,7 +12,7 @@ import kotlin.time.Duration
 
 /** The two writes of an API client that need the entity's concrete type. */
 class ApiWrites<E>(
-    val create: suspend (E) -> Result<E>,
+    val create: suspend (E, idempotencyKey: String?) -> Result<E>,
     val update: suspend (String, E) -> Result<E>,
 )
 
@@ -43,7 +43,7 @@ class ApiRepository<E>(
         filters: Map<String, String>,
     ) = api.getAll(page, limit, sortBy, sortDesc, filters)
 
-    override suspend fun createInApi(entity: E) = writes.create(entity)
+    override suspend fun createInApi(entity: E, idempotencyKey: String?) = writes.create(entity, idempotencyKey)
 
     override suspend fun updateInApi(id: String, entity: E) = writes.update(id, entity)
 
@@ -69,7 +69,10 @@ inline fun <reified E : Any> BaseCrudApiClient<E>.toRepository(
 ): ApiRepository<E> = ApiRepository(
     api = this,
     serializer = serializer<E>(),
-    writes = ApiWrites(create = { create(it) }, update = { id, entity -> update(id, entity) }),
+    writes = ApiWrites(
+        create = { entity, idempotencyKey -> create(entity, idempotencyKey) },
+        update = { id, entity -> update(id, entity) },
+    ),
     entityType = entityType,
     cacheDao = cacheDao,
     connectivityMonitor = connectivityMonitor,

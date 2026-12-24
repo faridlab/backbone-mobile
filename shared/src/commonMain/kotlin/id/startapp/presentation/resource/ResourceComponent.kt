@@ -25,6 +25,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlin.coroutines.CoroutineContext
 
 private const val FORM_STATE_KEY = "form"
+private const val CREATE_KEY_STATE_KEY = "createKey"
 private const val VIEW_MODEL_KEY = "viewModel"
 private val formStateSerializer = MapSerializer(String.serializer(), String.serializer())
 
@@ -139,10 +140,12 @@ class ResourceComponent<E : Any, F : Any>(
     private fun form(id: String?, childContext: ComponentContext): Child {
         val spec = checkNotNull(resource.form) { "Resource '${resource.name}' has no form" }
         val restored = childContext.stateKeeper.consume(FORM_STATE_KEY, formStateSerializer)
+        val createKey = childContext.stateKeeper.consume(CREATE_KEY_STATE_KEY, String.serializer())
         val viewModel = childContext.instanceKeeper.getOrCreate(VIEW_MODEL_KEY) {
-            BaseCrudFormViewModel(resource.service, spec, id, restored.orEmpty(), context)
+            BaseCrudFormViewModel(resource.service, spec, id, restored.orEmpty(), createKey, context)
         }
         childContext.stateKeeper.register(FORM_STATE_KEY, formStateSerializer) { viewModel.changes() }
+        childContext.stateKeeper.register(CREATE_KEY_STATE_KEY, String.serializer()) { viewModel.createKey }
         childContext.backHandler.register(BackCallback { leave(viewModel) })
         childContext.whileAlive(context) {
             viewModel.state.first { it.isSaved }

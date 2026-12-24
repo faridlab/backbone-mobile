@@ -119,8 +119,8 @@ abstract class OfflineFirstRepository<T>(
      */
     protected open suspend fun deleteFromApi(id: String): Result<Unit>? = null
 
-    /** Optional create extension point, e.g. `= api.create(entity)`. `null` means unsupported. */
-    protected open suspend fun createInApi(entity: T): Result<T>? = null
+    /** Optional create extension point, e.g. `= api.create(entity, idempotencyKey)`. `null` means unsupported. */
+    protected open suspend fun createInApi(entity: T, idempotencyKey: String?): Result<T>? = null
 
     /** Optional update extension point, e.g. `= api.update(id, entity)`. `null` means unsupported. */
     protected open suspend fun updateInApi(id: String, entity: T): Result<T>? = null
@@ -645,8 +645,8 @@ abstract class OfflineFirstRepository<T>(
     }
 
     /** Create on the server, then drop the cached lists. Needs a connection. */
-    override suspend fun create(entity: T): Result<T> {
-        val result = createInApi(entity) ?: return unsupported("create()", "createInApi")
+    override suspend fun create(entity: T, idempotencyKey: String?): Result<T> {
+        val result = createInApi(entity, idempotencyKey) ?: return unsupported("create()", "createInApi")
         if (result is Result.Success) invalidateLists()
         return result
     }

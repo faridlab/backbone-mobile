@@ -25,6 +25,7 @@ class NoteRepository(count: Int = 0) : CrudRepository<Note> {
     var error: NetworkError? = null
     var gate: CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
+    val createKeys = mutableListOf<String?>()
     private var nextId = count
 
     private suspend fun <T> answer(call: String, block: () -> Result<T>): Result<T> {
@@ -53,10 +54,13 @@ class NoteRepository(count: Int = 0) : CrudRepository<Note> {
         filters: Map<String, String>,
     ) = answer("fresh list $page $filters") { pageOf(page, limit, filters) }
 
-    override suspend fun create(entity: Note) = answer("create") {
-        val created = entity.copy(id = "${nextId++}")
-        notes += created
-        Result.Success(created)
+    override suspend fun create(entity: Note, idempotencyKey: String?): Result<Note> {
+        createKeys += idempotencyKey
+        return answer("create") {
+            val created = entity.copy(id = "${nextId++}")
+            notes += created
+            Result.Success(created)
+        }
     }
 
     override suspend fun update(id: String, entity: Note) = answer("update $id") {
