@@ -7,7 +7,7 @@ The root shows one of these at a time, each replacing the one before:
 | Part | When | Code |
 |---|---|---|
 | Splash | While the saved language and session are read | `presentation/root/App.kt` |
-| Onboarding | The product supplies pages and this device has not seen them | `presentation/screens/onboarding/` |
+| Onboarding | The product supplies pages, this device has not seen them, and nobody is signed in | `presentation/screens/onboarding/` |
 | Auth | Nobody is signed in; its own stack of screens, sign-in only so far | `presentation/screens/auth/` |
 | Main | Somebody is signed in: the tabs | `presentation/screens/main/` |
 

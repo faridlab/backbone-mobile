@@ -58,7 +58,7 @@ class MainComponentTest {
     private val problems = mutableListOf<String?>()
 
     /** What a platform keeps for a component, so that a test can rebuild it the way a platform does. */
-    private inner class Host(saved: SerializableContainer? = null) {
+    private inner class Host(saved: SerializableContainer? = null, hasNotes: Boolean = true) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
         val back = BackDispatcher()
@@ -66,15 +66,16 @@ class MainComponentTest {
 
         init {
             val tab = AppTab("notes", "Notes", Icons.Default.Home, openNotes, permission = "note:read")
+            val tabs = if (hasNotes) listOf(tab) else emptyList()
             main = MainComponent(
                 componentContext = DefaultComponentContext(lifecycle, state, InstanceKeeperDispatcher(), back),
                 dependencies = MainDependencies(
                     home = HomeResources(opener = openNotes),
-                    tabs = listOf(tab),
+                    tabs = tabs,
                     viewModel = {
                         MainViewModel(
                             emptyList(),
-                            listOf(tab),
+                            tabs,
                             GetCurrentUserUseCase(repository),
                             Dispatchers.Unconfined,
                         )
@@ -195,6 +196,17 @@ class MainComponentTest {
 
         grant(emptyList())
         val after = Host(saved)
+
+        assertEquals(Config.Home, after.shown)
+    }
+
+    @Test
+    fun `a restored tab that an update removed gives way to Home`() {
+        grant(listOf("*"))
+        val before = Host()
+        before.main.select(NOTES)
+
+        val after = Host(before.savedState(), hasNotes = false)
 
         assertEquals(Config.Home, after.shown)
     }

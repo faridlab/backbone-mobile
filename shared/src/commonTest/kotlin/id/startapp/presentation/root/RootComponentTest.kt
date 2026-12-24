@@ -227,12 +227,19 @@ class RootComponentTest {
     }
 
     @Test
+    fun `someone already signed in is never shown the intro pages`() = runTest {
+        assertIs<RootComponent.Child.Main>(root(signedIn = true, pages = PAGES).child)
+
+        assertIs<RootComponent.Child.Auth>(root(signedIn = false, pages = PAGES).child)
+    }
+
+    @Test
     fun `passing over the intro pages records nothing`() = runTest {
-        val root = root(signedIn = true, pages = PAGES)
+        val root = root(signedIn = false, pages = PAGES)
 
         root.onboarding.passOver()
 
-        assertIs<RootComponent.Child.Main>(root.child)
+        assertIs<RootComponent.Child.Auth>(root.child)
         assertNull(storage.getBoolean("onboarding_seen"))
     }
 

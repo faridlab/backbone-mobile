@@ -107,6 +107,8 @@ class RootComponent(
         // Before leaving Splash, so that no screen shows in another language first.
         words.load()
         val signedIn = dependencies.isSignedIn()
+        // The pages introduce the app before signing in, so someone signed in is past them.
+        if (signedIn) dependencies.onboarding.markSeen()
         val needsOnboarding = dependencies.onboarding.isNeeded()
         val current = stack.active.configuration
         val isStarting = current == Config.Splash || current == Config.Onboarding

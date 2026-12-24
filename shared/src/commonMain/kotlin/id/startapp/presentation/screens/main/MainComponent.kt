@@ -64,6 +64,9 @@ class MainComponent(
         class Home(val component: HomeComponent) : Child
         class Product(val content: ScreenContent) : Child
         class Account(val component: AccountComponent) : Child
+
+        /** A restored tab that an update of the app removed; gives way to Home at once. */
+        data object Removed : Child
     }
 
     val viewModel: MainViewModel = instanceKeeper.getOrCreate(MAIN_KEY) { dependencies.viewModel() }
@@ -88,7 +91,7 @@ class MainComponent(
         val scope = scope(context)
         scope.launch {
             val state = viewModel.state.first { !it.isLoading }
-            // A restored tab that the user may no longer see.
+            // A restored tab that the user may no longer see, or that an update removed.
             val shown = stack.active.configuration
             if (shown is Config.Product && state.tabs.none { it.id == shown.id }) select(Config.Home)
         }
@@ -109,7 +112,7 @@ class MainComponent(
     }
 
     private fun product(id: String, childContext: ComponentContext): Child {
-        val tab = checkNotNull(dependencies.tabs.find { it.id == id }) { "No tab has the id '$id'" }
+        val tab = dependencies.tabs.find { it.id == id } ?: return Child.Removed
         return Child.Product(
             tab.screen.open(
                 componentContext = childContext,
