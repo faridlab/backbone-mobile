@@ -122,7 +122,7 @@ class ProductListScreenTest {
 ./gradlew :shared:iosSimulatorArm64Test
 ```
 
-Platform-specific iOS tests go in `shared/src/iosTest/kotlin/…` — there's no such directory in the skeleton yet, but add it when you need iOS-only assertions (e.g., Keychain behavior).
+Platform-specific iOS tests go in `shared/src/iosTest/kotlin/…`. They run outside an app, so they cannot use the Keychain; check that in the app on a simulator.
 
 ## Coverage
 
@@ -130,4 +130,4 @@ Kover (or Jacoco for Android) isn't wired yet. When you add it, target `shared/c
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs detekt, the unit tests, the Android build and the iOS simulator tests on every pull request.
+`.github/workflows/ci.yml` runs detekt, the unit tests, the Android build, the iOS simulator tests and the iOS app build on every pull request.

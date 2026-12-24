@@ -21,15 +21,15 @@ the `metaphor add module ... --to backbone` generator lands (or by hand).
 ./gradlew :android:assembleDebug
 ./gradlew :android:installDebug    # with a device / emulator attached
 
-# iOS — supply your own Xcode project that links against shared.framework
-./gradlew :shared:iosSimulatorArm64MainBinaries
+# iOS — open in Xcode and run the iosApp scheme (details in docs/GETTING_STARTED.md)
+open ios/iosApp.xcodeproj
 ```
 
 ## What ships in the skeleton
 
 - KMP shared module (`shared/`) — `commonMain`, `androidMain`, `iosMain`
 - Android app entry (`android/`) — Compose, Koin DI, edge-to-edge Material 3
-- iOS stubs (`ios/iosApp/`) — Swift app delegate, Keychain helper, `Info.plist`
+- iOS app (`ios/iosApp.xcodeproj`) — Swift entry point hosting the Compose UI, Koin DI
 - **Core**: BaseViewModel (MVI), CRUD API base, mappers, validators, error types, logger
 - **Infrastructure**:
   - Ktor HTTP client factory (authenticated + unauthenticated) with token refresh
@@ -47,20 +47,13 @@ the `metaphor add module ... --to backbone` generator lands (or by hand).
 
 - No business modules (no bersihir, bucket, corpus, sapiens)
 - No business screens (orders, inventory, settings, notifications, dashboards, …)
-- No navigation graph — only `MainActivity` renders a single placeholder Compose screen
-- No Xcode project — bring your own `iosApp.xcodeproj` that links `shared.framework`
+- No navigation graph — Android and iOS each render a single placeholder Compose screen
 - No `google-services.json` — and no Firebase dependency; see
   [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md#push-notifications) to add push
 - No OAuth, no role/permission gating, no session context
 
 ## Known carry-over issues
 
-- **iOS cinterop compile**: `:shared:compileKotlinIosSimulatorArm64` currently
-  fails with `@OptIn(ExperimentalForeignApi::class)` missing in a handful of
-  `iosMain` files (`BiometricAuthManager.ios.kt`, `CryptoProvider.ios.kt`,
-  `ConnectivityMonitor.ios.kt`). These were present in the upstream mobileapp
-  and were not fixed during skeleton extraction. Add the opt-in or patch the
-  cinterop usage when you wire up iOS.
 - **Android `MainActivity`**: wired to a single placeholder Compose screen.
   Replace with your own navigation component when adding modules.
 
@@ -87,3 +80,4 @@ GOOGLE_MAPS_API_KEY=your_key_here
 
 Android emulator defaults to `http://10.0.2.2:3000` (the emulator host loopback).
 A release build has no default: it stops until `API_BASE_URL` is an `https://` address.
+iOS reads its address from `ios/Configuration`; see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md#api-address).

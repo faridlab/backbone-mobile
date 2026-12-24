@@ -82,7 +82,7 @@ Entries go out most urgent first (lowest priority number), but changes to one re
 
 `LocalUserData.clear()` deletes the entity cache, the outbox, the recorded conflicts and the last pull times. Logout calls it, so **changes that were not sent yet are lost at logout**. Sync or warn the user first if your app must keep them. Tables a module adds are not covered.
 
-`SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS uses the app lifecycle hooks from `Main_ios.kt`.
+`SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS has no background sync yet: `BackgroundSyncManager.ios.kt` only logs.
 
 `SyncStateHolder` exposes a `StateFlow<SyncState>` that UI can `collectAsState()` to show pending counts and spinners.
 
