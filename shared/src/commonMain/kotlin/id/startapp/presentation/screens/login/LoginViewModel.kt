@@ -129,8 +129,7 @@ class LoginViewModel(
             when {
                 token == null -> submitPassword()
                 currentState.step == LoginStep.Code -> submitCode(token)
-                currentState.setup == null -> startSetup(token)
-                else -> confirmSetup(token)
+                else -> submitSetup(token)
             }
         }
     }
@@ -146,7 +145,7 @@ class LoginViewModel(
                 is LoginResult.TwoFactorSetupRequired -> {
                     mfaToken = answer.mfaToken
                     setState { copy(step = LoginStep.SetUpTwoFactor, password = "") }
-                    startSetup(answer.mfaToken)
+                    submitSetup(answer.mfaToken)
                 }
             }
             is Result.Error -> showPasswordError(result.error)
@@ -166,14 +165,15 @@ class LoginViewModel(
         }
     }
 
-    private suspend fun startSetup(token: String) {
-        when (val result = enrol.start(token)) {
-            is Result.Success -> setState { copy(setup = result.data, isSubmitting = false) }
-            is Result.Error -> showCodeError(result.error)
+    /** Asks for the secret while there is none, then sends the code that confirms it. */
+    private suspend fun submitSetup(token: String) {
+        if (currentState.setup == null) {
+            when (val result = enrol.start(token)) {
+                is Result.Success -> setState { copy(setup = result.data, isSubmitting = false) }
+                is Result.Error -> showCodeError(result.error)
+            }
+            return
         }
-    }
-
-    private suspend fun confirmSetup(token: String) {
         val code = currentState.code
         val problem = codeProblem(code, isBackupCode = false)
         if (problem != null) {
@@ -183,15 +183,8 @@ class LoginViewModel(
         when (val result = enrol.confirm(token, code)) {
             is Result.Success -> {
                 mfaToken = null
-                setState {
-                    copy(
-                        step = LoginStep.BackupCodes,
-                        setup = null,
-                        code = "",
-                        backupCodes = result.data,
-                        isSubmitting = false,
-                    )
-                }
+                val codes = result.data
+                setState { LoginState(step = LoginStep.BackupCodes, email = email, backupCodes = codes) }
             }
             is Result.Error -> showCodeError(result.error)
         }

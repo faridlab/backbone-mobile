@@ -3,11 +3,9 @@ package id.startapp.infrastructure.network.api
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.SerializationException
 import id.startapp.domain.types.NetworkError
-import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
-import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.UserRole
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -29,7 +27,7 @@ import kotlinx.serialization.Serializable
  */
 class AuthApiClient(
     private val httpClient: HttpClient
-) : AuthApi {
+) : AuthApi, SecondFactorApi by SecondFactorApiClient(httpClient) {
 
     /**
      * Login with email and password.
@@ -50,50 +48,6 @@ class AuthApiClient(
                 // A policy holds the sign-in until two-factor is set up, and says so with a 403.
                 enrolmentChallenge(e.errorBody) ?: throw e
             }
-        }
-    }
-
-    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> {
-        return apiCall {
-            httpClient.post(ApiConfig.Auth.LOGIN_MFA_ENROLMENT) {
-                contentType(ContentType.Application.Json)
-                setBody(MfaEnrolmentRequestDto(mfaToken))
-            }.readSensitive<TwoFactorSetupResponse>().toSetup()
-        }
-    }
-
-    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn> {
-        return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.LOGIN_MFA_ENROLMENT_CONFIRM) {
-                contentType(ContentType.Application.Json)
-                setBody(MfaEnrolmentConfirmRequestDto(mfaToken, code))
-            }.readSensitive<EnrolmentTokensResponse>()
-            EnrolledSignIn(
-                AuthToken.fromResponse(response.accessToken, response.refreshToken, response.expiresIn),
-                response.backupCodes,
-            )
-        }
-    }
-
-    /**
-     * Send the second factor. The answer carries tokens exactly as login does.
-     *
-     * @param mfaToken The token the password step answered with
-     * @param factor An authenticator code or a backup code
-     */
-    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
-        return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.LOGIN_MFA) {
-                contentType(ContentType.Application.Json)
-                setBody(
-                    MfaLoginRequestDto(
-                        mfaToken = mfaToken,
-                        code = (factor as? SecondFactor.AuthenticatorCode)?.value,
-                        backupCode = (factor as? SecondFactor.BackupCode)?.value
-                    )
-                )
-            }
-            response.body<LoginResponse>().toAuthToken()
         }
     }
 
@@ -300,16 +254,6 @@ private data class LoginRequestDto(
 )
 
 @Serializable
-private data class MfaLoginRequestDto(
-    @SerialName("mfa_token")
-    val mfaToken: String,
-    // Exactly one of the two is sent: the client leaves out nulls.
-    val code: String? = null,
-    @SerialName("backup_code")
-    val backupCode: String? = null
-)
-
-@Serializable
 private data class RefreshTokenRequestDto(
     @SerialName("refresh_token")
     val refreshToken: String
@@ -374,32 +318,7 @@ private data class ResetPasswordRequestDto(
     val confirmPassword: String
 )
 
-@Serializable
-private data class MfaEnrolmentRequestDto(
-    @SerialName("mfa_token")
-    val mfaToken: String
-)
-
-@Serializable
-private data class MfaEnrolmentConfirmRequestDto(
-    @SerialName("mfa_token")
-    val mfaToken: String,
-    val code: String
-)
-
 // ── Response DTOs ────────────────────────────────────────────────────────────
-
-@Serializable
-private data class EnrolmentTokensResponse(
-    @SerialName("access_token")
-    val accessToken: String,
-    @SerialName("refresh_token")
-    val refreshToken: String,
-    @SerialName("expires_in")
-    val expiresIn: Long,
-    @SerialName("backup_codes")
-    val backupCodes: List<String>
-)
 
 private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
 
@@ -436,7 +355,7 @@ private data class MessageResponse(
  * `mfa_required` and an `mfa_token` instead of them.
  */
 @Serializable
-private data class LoginResponse(
+internal data class LoginResponse(
     @SerialName("access_token")
     val accessToken: String? = null,
     @SerialName("refresh_token")

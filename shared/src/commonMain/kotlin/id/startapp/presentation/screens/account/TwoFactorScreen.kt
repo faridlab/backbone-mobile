@@ -26,26 +26,8 @@ fun TwoFactorScreen(viewModel: TwoFactorViewModel, back: () -> Unit) {
             } else {
                 PrimaryButtonFullWidth(text = words("common.try_again"), onClick = { onIntent(TwoFactorIntent.Reload) })
             }
-            TwoFactorStep.Off -> {
-                Text(words("two_factor.off"), style = MaterialTheme.typography.bodyLarge)
-                PrimaryButtonFullWidth(
-                    text = words("two_factor.turn_on"),
-                    onClick = { onIntent(TwoFactorIntent.TurnOn) },
-                    enabled = !state.isSubmitting,
-                )
-            }
-            is TwoFactorStep.On -> {
-                Text(words("two_factor.on"), style = MaterialTheme.typography.bodyLarge)
-                Text(words("two_factor.codes_left", mapOf("number" to step.backupCodesRemaining)))
-                SecondaryButton(
-                    text = words("two_factor.new_codes"),
-                    onClick = { onIntent(TwoFactorIntent.AskNewCodes) },
-                )
-                SecondaryButton(
-                    text = words("two_factor.turn_off"),
-                    onClick = { onIntent(TwoFactorIntent.AskTurnOff) },
-                )
-            }
+            TwoFactorStep.Off -> Off(state, onIntent)
+            is TwoFactorStep.On -> On(step, onIntent)
             is TwoFactorStep.Setup -> {
                 TwoFactorSetupStep(
                     setup = step.setup,
@@ -63,18 +45,42 @@ fun TwoFactorScreen(viewModel: TwoFactorViewModel, back: () -> Unit) {
                 Proof(state, onIntent, submit = "two_factor.new_codes")
                 Cancel(state, onIntent)
             }
-            TwoFactorStep.TurnOff -> {
-                Text(words("two_factor.turn_off_intro"))
-                Proof(state, onIntent, submit = "two_factor.turn_off")
-                LinkButton(
-                    text = words(if (state.useBackupCode) "login.use_authenticator" else "login.use_backup"),
-                    onClick = { onIntent(TwoFactorIntent.ToggleBackupCode) },
-                    enabled = !state.isSubmitting,
-                )
-                Cancel(state, onIntent)
-            }
+            TwoFactorStep.TurnOff -> TurnOff(state, onIntent)
         }
     }
+}
+
+@Composable
+private fun Off(state: TwoFactorState, onIntent: (TwoFactorIntent) -> Unit) {
+    val words = LocalWords.current
+    Text(words("two_factor.off"), style = MaterialTheme.typography.bodyLarge)
+    PrimaryButtonFullWidth(
+        text = words("two_factor.turn_on"),
+        onClick = { onIntent(TwoFactorIntent.TurnOn) },
+        enabled = !state.isSubmitting,
+    )
+}
+
+@Composable
+private fun On(step: TwoFactorStep.On, onIntent: (TwoFactorIntent) -> Unit) {
+    val words = LocalWords.current
+    Text(words("two_factor.on"), style = MaterialTheme.typography.bodyLarge)
+    Text(words("two_factor.codes_left", mapOf("number" to step.backupCodesRemaining)))
+    SecondaryButton(text = words("two_factor.new_codes"), onClick = { onIntent(TwoFactorIntent.AskNewCodes) })
+    SecondaryButton(text = words("two_factor.turn_off"), onClick = { onIntent(TwoFactorIntent.AskTurnOff) })
+}
+
+@Composable
+private fun TurnOff(state: TwoFactorState, onIntent: (TwoFactorIntent) -> Unit) {
+    val words = LocalWords.current
+    Text(words("two_factor.turn_off_intro"))
+    Proof(state, onIntent, submit = "two_factor.turn_off")
+    LinkButton(
+        text = words(if (state.useBackupCode) "login.use_authenticator" else "login.use_backup"),
+        onClick = { onIntent(TwoFactorIntent.ToggleBackupCode) },
+        enabled = !state.isSubmitting,
+    )
+    Cancel(state, onIntent)
 }
 
 @Composable

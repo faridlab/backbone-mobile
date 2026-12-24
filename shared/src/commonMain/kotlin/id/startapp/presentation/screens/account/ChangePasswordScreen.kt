@@ -24,36 +24,42 @@ fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, back: () -> Unit) {
             PrimaryButtonFullWidth(text = words("security.done"), onClick = back)
             return@SecurityPage
         }
-        PasswordField(
-            value = state.current,
-            onValueChange = { onIntent(ChangePasswordIntent.CurrentChanged(it)) },
-            externalLabel = words("security.password.current"),
-            error = state.currentError?.let { words(it) },
-            enabled = !state.isSubmitting,
-            imeAction = ImeAction.Next,
-        )
-        PasswordField(
-            value = state.password,
-            onValueChange = { onIntent(ChangePasswordIntent.PasswordChanged(it)) },
-            externalLabel = words("auth.new_password"),
-            error = state.passwordError?.let { words(it) },
-            enabled = !state.isSubmitting,
-            imeAction = ImeAction.Next,
-        )
-        PasswordRequirements(state.password)
-        PasswordField(
-            value = state.confirmation,
-            onValueChange = { onIntent(ChangePasswordIntent.ConfirmationChanged(it)) },
-            externalLabel = words("auth.confirm_password"),
-            error = state.confirmationError?.let { words(it) },
-            enabled = !state.isSubmitting,
-            imeAction = ImeAction.Done,
-            keyboardActions = KeyboardActions(onDone = { onIntent(ChangePasswordIntent.Submit) }),
-        )
+        Passwords(state, onIntent)
         PrimaryButtonFullWidth(
             text = words(if (state.isSubmitting) "auth.sending" else "security.password.submit"),
             onClick = { onIntent(ChangePasswordIntent.Submit) },
             enabled = !state.isSubmitting,
         )
     }
+}
+
+@Composable
+private fun Passwords(state: ChangePasswordState, onIntent: (ChangePasswordIntent) -> Unit) {
+    val words = LocalWords.current
+    PasswordField(
+        value = state.current,
+        onValueChange = { onIntent(ChangePasswordIntent.CurrentChanged(it)) },
+        externalLabel = words("security.password.current"),
+        error = state.currentError?.let { words(it) },
+        enabled = !state.isSubmitting,
+        imeAction = ImeAction.Next,
+    )
+    PasswordField(
+        value = state.password,
+        onValueChange = { onIntent(ChangePasswordIntent.PasswordChanged(it)) },
+        externalLabel = words("auth.new_password"),
+        error = state.passwordError?.let { words(it) },
+        enabled = !state.isSubmitting,
+        imeAction = ImeAction.Next,
+    )
+    PasswordRequirements(state.password)
+    PasswordField(
+        value = state.confirmation,
+        onValueChange = { onIntent(ChangePasswordIntent.ConfirmationChanged(it)) },
+        externalLabel = words("auth.confirm_password"),
+        error = state.confirmationError?.let { words(it) },
+        enabled = !state.isSubmitting,
+        imeAction = ImeAction.Done,
+        keyboardActions = KeyboardActions(onDone = { onIntent(ChangePasswordIntent.Submit) }),
+    )
 }

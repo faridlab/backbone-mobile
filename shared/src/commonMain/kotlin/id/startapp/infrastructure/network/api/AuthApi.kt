@@ -24,6 +24,29 @@ interface SecondFactorApi {
 /** @property backupCodes answered this once */
 class EnrolledSignIn(val token: AuthToken, val backupCodes: List<String>)
 
+/** Changing and recovering a password. */
+interface PasswordApi {
+
+    /**
+     * @param refreshToken Says who asks. That session stays; the account's others end
+     */
+    suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
+
+    suspend fun requestPasswordReset(email: String): Result<Unit>
+
+    suspend fun resetPassword(
+        email: String,
+        token: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
+}
+
 /**
  * Contract for authentication API operations.
  *
@@ -33,7 +56,7 @@ class EnrolledSignIn(val token: AuthToken, val backupCodes: List<String>)
  *
  * @see AuthApiClient for the Ktor-based production implementation
  */
-interface AuthApi : SecondFactorApi {
+interface AuthApi : SecondFactorApi, PasswordApi {
 
     suspend fun login(email: String, password: String): Result<LoginResult>
 
@@ -56,23 +79,4 @@ interface AuthApi : SecondFactorApi {
 
     /** @param everywhere ends every sign-in of the account, not only the one [refreshToken] belongs to */
     suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit>
-
-    /**
-     * @param refreshToken Says who asks. That session stays; the account's others end
-     */
-    suspend fun changePassword(
-        refreshToken: String,
-        currentPassword: String,
-        newPassword: String,
-        confirmPassword: String
-    ): Result<Unit>
-
-    suspend fun requestPasswordReset(email: String): Result<Unit>
-
-    suspend fun resetPassword(
-        email: String,
-        token: String,
-        newPassword: String,
-        confirmPassword: String
-    ): Result<Unit>
 }

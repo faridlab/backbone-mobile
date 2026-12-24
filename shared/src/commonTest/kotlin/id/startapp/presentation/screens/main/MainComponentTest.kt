@@ -181,7 +181,7 @@ class MainComponentTest {
     }
 
     @Test
-    fun `the saved state holds no password, secret or code`() {
+    fun `the saved state holds no password and no secret or code`() {
         val host = Host(twoFactor = FakeTwoFactorSettings())
         val account = host.account
         account.openChangePassword()
