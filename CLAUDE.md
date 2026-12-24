@@ -17,7 +17,7 @@ A KMP app with shared business logic in `commonMain`, platform code in `androidM
 ./gradlew :shared:iosSimulatorArm64Binaries
 
 # Tests
-./gradlew :shared:commonTest
+./gradlew :shared:testDebugUnitTest
 ./gradlew :android:testDebugUnitTest
 
 # Lint
@@ -80,10 +80,10 @@ shared/src/
 │   │   ├── persistence/
 │   │   └── sync/
 │   ├── <pkg>/presentation/
-│   │   ├── theme/                     # Material 3 theme
-│   │   ├── components/                # shared Compose components
+│   │   ├── ui/theme/                  # Material 3 theme
+│   │   ├── ui/components/             # shared Compose components
 │   │   └── screens/<feature>/         # per-feature screens + ViewModels
-│   └── <pkg>/di/DiModule.kt           # Koin modules
+│   └── <pkg>/infrastructure/di/DiModule.kt  # Koin modules
 ├── commonMain/sqldelight/<pkg>/db/
 │   └── *.sq                           # SQLDelight schemas + queries
 ├── androidMain/kotlin/<pkg>/          # OkHttp engine, EncryptedSharedPreferences, Biometric API
@@ -121,7 +121,7 @@ local.properties                       # API_BASE_URL, GOOGLE_MAPS_API_KEY, etc.
 
 - `gradle/libs.versions.toml` — pinned library versions.
 - `shared/build.gradle.kts` — KMP targets, source-set wiring.
-- `shared/src/commonMain/kotlin/<pkg>/di/DiModule.kt` — Koin composition.
+- `shared/src/commonMain/kotlin/<pkg>/infrastructure/di/DiModule.kt` — Koin composition.
 - `shared/src/commonMain/kotlin/<pkg>/infrastructure/sync/` — sync engine patterns.
 - `local.properties.example` (if present) — required local overrides.
 
