@@ -1,5 +1,7 @@
 package id.startapp.infrastructure.di
 
+import app.cash.sqldelight.db.SqlDriver
+import id.startapp.application.demo.TodoService
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
@@ -10,6 +12,7 @@ import id.startapp.application.usecases.auth.RequestPasswordResetUseCase
 import id.startapp.application.usecases.auth.ResendVerificationUseCase
 import id.startapp.application.usecases.auth.ResetPasswordUseCase
 import id.startapp.application.usecases.auth.VerifyEmailUseCase
+import id.startapp.core.usecase.toUseCases
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.demo.repository.TodoRepository
 import id.startapp.infrastructure.auth.BiometricAuthManager
@@ -35,6 +38,7 @@ import id.startapp.infrastructure.network.api.AuthApi
 import id.startapp.infrastructure.network.api.AuthApiClient
 import id.startapp.infrastructure.push.PushTokenApiClient
 import id.startapp.infrastructure.repository.AuthRepositoryImpl
+import id.startapp.infrastructure.repository.TodoCrudRepository
 import id.startapp.infrastructure.repository.TodoRepositoryImpl
 import id.startapp.infrastructure.repository.UserProfileCache
 import id.startapp.infrastructure.sync.LocalUserData
@@ -44,7 +48,9 @@ import id.startapp.infrastructure.sync.SyncEntityRegistry
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
-import id.startapp.presentation.screens.home.HomeResources
+import id.startapp.presentation.resource.ResourceRegistry
+import id.startapp.presentation.resource.toHomeResources
+import id.startapp.presentation.resource.todoResource
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
@@ -59,15 +65,7 @@ import org.koin.dsl.module
 fun initKoin(config: KoinAppDeclaration = {}) {
     startKoin {
         config()
-        modules(
-            platformModule,
-            storageModule,
-            databaseModule,
-            networkModule,
-            repositoryModule,
-            useCaseModule,
-            presentationModule,
-        )
+        modules(sharedModules + platformModule)
     }
 }
 
@@ -89,7 +87,7 @@ val databaseModule = module {
     single { OutboxManager(outboxDao = get(), connectivityMonitor = get(), keyValueStorage = get(), appEventBus = get(), syncStateHolder = get()) }
     single { SyncEntityRegistry() }
     single { SyncEngine(outboxManager = get(), conflictDao = get(), syncHistoryDao = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get(), appEventBus = get()) }
-    single { LocalUserData(syncEngine = get(), cacheDao = get(), outboxDao = get(), conflictDao = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
+    single { LocalUserData(syncEngine = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
     single { SyncWorker(cacheDao = get(), syncEngine = get()) }
     single { VersionTracker(cacheDao = get()) }
     single { CryptoProvider() }
@@ -158,7 +156,29 @@ val useCaseModule = module {
     factoryOf(::ResetPasswordUseCase)
 }
 
-val presentationModule = module {
-    // The resources Home offers and how one is opened. An app fills this in.
-    single { HomeResources() }
+/** The records the CRUD screens offer. Register an app's own resources here or from its own module. */
+val resourceModule = module {
+    single {
+        // The todo tables need the database, which a platform opens when its driver is first asked for.
+        get<SqlDriver>()
+        ResourceRegistry().apply {
+            register(todoResource(TodoService(TodoCrudRepository(get()).toUseCases())))
+        }
+    }
 }
+
+val presentationModule = module {
+    // Home offers every registered resource the user may read.
+    single { get<ResourceRegistry>().toHomeResources() }
+}
+
+/** Everything the app registers itself, on every platform. */
+internal val sharedModules = listOf(
+    storageModule,
+    databaseModule,
+    networkModule,
+    repositoryModule,
+    useCaseModule,
+    resourceModule,
+    presentationModule,
+)

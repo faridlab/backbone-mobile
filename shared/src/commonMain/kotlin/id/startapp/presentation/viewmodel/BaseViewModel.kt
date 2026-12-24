@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Base ViewModel implementing the MVI (Model-View-Intent) pattern.
@@ -33,11 +35,14 @@ import kotlinx.coroutines.launch
  * @param S The state type
  * @param I The intent type
  * @param E The effect type
+ * @param context Added to [viewModelScope], for a view model that has to run on a given dispatcher
  */
-abstract class BaseViewModel<S : UiState, I : UiIntent, E : UiEffect> : InstanceKeeper.Instance {
+abstract class BaseViewModel<S : UiState, I : UiIntent, E : UiEffect>(
+    context: CoroutineContext = EmptyCoroutineContext,
+) : InstanceKeeper.Instance {
 
     private val viewModelJob = Job()
-    protected val viewModelScope: CoroutineScope = CoroutineScope(viewModelJob)
+    protected val viewModelScope: CoroutineScope = CoroutineScope(viewModelJob + context)
 
     /**
      * The current UI state.

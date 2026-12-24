@@ -1,0 +1,10 @@
+-- Everything on the device that belongs to the signed-in user, deleted when that user leaves.
+-- A new table goes on this list; a test fails until it does.
+clearUserData {
+    DELETE FROM entity_cache;
+    DELETE FROM sync_outbox;
+    DELETE FROM sync_conflicts;
+    DELETE FROM sync_history;
+    DELETE FROM media_cache;
+    DELETE FROM todo;
+}

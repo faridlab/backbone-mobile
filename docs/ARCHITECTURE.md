@@ -66,7 +66,7 @@ id.startapp
 │   └── sync/              OutboxManager, SyncEngine, SyncWorker, VersionTracker
 │
 └── presentation/          UI
-    ├── ui/theme/          AppTheme, AppColors, Typography, Shapes
+    ├── ui/theme/          BackboneTheme, brand colors, BackboneTypography, shape and spacing constants
     ├── ui/components/     Compose library (inputs, cards, charts, map, media…)
     ├── ui/extensions/     Modifier helpers
     ├── ui/accessibility/  TestTags, a11y wrappers

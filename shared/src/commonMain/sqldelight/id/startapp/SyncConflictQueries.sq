@@ -74,7 +74,3 @@ LIMIT ?;
 deleteOldResolved:
 DELETE FROM sync_conflicts
 WHERE resolved_at IS NOT NULL AND resolved_at < ?;
-
--- Delete every conflict, resolved or not (for logout)
-deleteAll:
-DELETE FROM sync_conflicts;

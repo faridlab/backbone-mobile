@@ -1,28 +1,22 @@
 package id.startapp.infrastructure.sync
 
 import id.startapp.domain.types.Result
+import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.TransactionManager
-import id.startapp.infrastructure.database.dao.CacheDao
-import id.startapp.infrastructure.database.dao.ConflictDao
-import id.startapp.infrastructure.database.dao.OutboxDao
 import id.startapp.infrastructure.storage.KeyValueStorage
 
 /**
- * The data the sync engine and the offline cache keep on the device for the signed-in user.
+ * The data the app keeps on the device for the signed-in user.
  */
 class LocalUserData(
     private val syncEngine: SyncEngine,
-    private val cacheDao: CacheDao,
-    private val outboxDao: OutboxDao,
-    private val conflictDao: ConflictDao,
     private val entityRegistry: SyncEntityRegistry,
     private val keyValueStorage: KeyValueStorage,
     private val syncStateHolder: SyncStateHolder,
 ) {
 
     /**
-     * Delete the entity cache, the outbox, the recorded conflicts and the time of the last pull
-     * per registered entity type. Without this the next user of the device sees the previous
+     * Delete the rows of every local table and the time of the last pull per registered entity type. Without this the next user of the device sees the previous
      * user's data, sends their changes, and pulls only what changed since their last sync.
      *
      * **Changes that were not sent yet are deleted and cannot be recovered.** They belong to
@@ -37,10 +31,8 @@ class LocalUserData(
      */
     suspend fun clear(): Result<Unit> = syncEngine.withSyncStopped {
         entityRegistry.getEntityTypes().forEach { keyValueStorage.remove(SyncEngine.lastSyncKey(it)) }
-        val cleared = TransactionManager.transactionResult {
-            cacheDao.clearAll()
-            outboxDao.deleteAll()
-            conflictDao.deleteAll()
+        val cleared = TransactionManager.transactionResult<Unit> {
+            DatabaseManager.getDatabase().userDataQueriesQueries.clearUserData()
         }
         syncStateHolder.refreshCounts()
         cleared

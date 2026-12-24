@@ -9,6 +9,10 @@ import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
 import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 // ─── State / Intent / Effect ──────────────────────────────────────────────────
 
@@ -23,7 +27,10 @@ data class CrudListState<DTO>(
     val page: Int = 1,
     val hasNext: Boolean = false,
     val selectedId: String? = null,
-) : UiState
+) : UiState {
+    // A screen asks for the next page again on every redraw of its last row.
+    val canLoadMore: Boolean get() = hasNext && !isLoading && !isRefreshing
+}
 
 sealed class CrudListIntent : UiIntent {
     object Load : CrudListIntent()
@@ -43,7 +50,11 @@ sealed class CrudListEffect : UiEffect {
 
 abstract class BaseCrudListViewModel<E, DTO>(
     private val useCases: CrudUseCases<E>,
-) : BaseViewModel<CrudListState<DTO>, CrudListIntent, CrudListEffect>() {
+    context: CoroutineContext = EmptyCoroutineContext,
+) : BaseViewModel<CrudListState<DTO>, CrudListIntent, CrudListEffect>(context) {
+
+    // The one load whose answer may still change the list.
+    private var loadJob: Job? = null
 
     override fun initialState(): CrudListState<DTO> = CrudListState()
 
@@ -52,6 +63,9 @@ abstract class BaseCrudListViewModel<E, DTO>(
 
     // Subclass provides entity ID extraction for optimistic list removal
     protected abstract fun extractId(dto: DTO): String
+
+    /** Filters sent with every list request, in the backend's filter syntax. */
+    protected open fun filters(): Map<String, String> = emptyMap()
 
     // ── 6D — Analytics / observability hooks ──────────────────────────────────
     //
@@ -97,7 +111,7 @@ abstract class BaseCrudListViewModel<E, DTO>(
         when (intent) {
             is CrudListIntent.Load -> loadItems(reset = true)
             is CrudListIntent.Refresh -> refreshItems()
-            is CrudListIntent.LoadNextPage -> if (currentState.hasNext) loadItems(reset = false)
+            is CrudListIntent.LoadNextPage -> if (currentState.canLoadMore) loadItems(reset = false)
             is CrudListIntent.Select -> {
                 setState { copy(selectedId = intent.id) }
                 sendEffect(CrudListEffect.NavigateToDetail(intent.id))
@@ -106,56 +120,62 @@ abstract class BaseCrudListViewModel<E, DTO>(
         }
     }
 
-    private fun loadItems(reset: Boolean) = launch {
-        val nextPage = if (reset) 1 else currentState.page + 1
-        setState { copy(isLoading = true, error = null) }
-        onLoadStarted()
+    private fun loadItems(reset: Boolean) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val nextPage = if (reset) 1 else currentState.page + 1
+            setState { copy(isLoading = true, isRefreshing = false, error = null) }
+            onLoadStarted()
 
-        when (val result = useCases.getAll(page = nextPage)) {
-            is Result.Success -> {
-                val paginated = result.data
-                val merged = if (reset) paginated.data.map { mapToDto(it) }
-                             else currentState.items + paginated.data.map { mapToDto(it) }
-                setState {
-                    copy(
-                        items = merged,
-                        page = nextPage,
-                        hasNext = paginated.hasNext,
-                        isLoading = false,
-                    )
+            when (val result = useCases.getAll(page = nextPage, filters = filters())) {
+                is Result.Success -> {
+                    val paginated = result.data
+                    val merged = if (reset) paginated.data.map { mapToDto(it) }
+                                 else currentState.items + paginated.data.map { mapToDto(it) }
+                    setState {
+                        copy(
+                            items = merged,
+                            page = nextPage,
+                            hasNext = paginated.hasNext,
+                            isLoading = false,
+                        )
+                    }
+                    onLoadCompleted(merged.size)
                 }
-                onLoadCompleted(merged.size)
-            }
-            is Result.Error -> {
-                setState { copy(isLoading = false, error = result.error) }
-                sendEffect(CrudListEffect.ShowError(result.error))
-                onError(result.error)
+                is Result.Error -> {
+                    setState { copy(isLoading = false, error = result.error) }
+                    sendEffect(CrudListEffect.ShowError(result.error))
+                    onError(result.error)
+                }
             }
         }
     }
 
-    private fun refreshItems() = launch {
-        setState { copy(isRefreshing = true, error = null) }
-        onLoadStarted()
+    private fun refreshItems() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            setState { copy(isRefreshing = true, isLoading = false, error = null) }
+            onLoadStarted()
 
-        when (val result = useCases.getAll(page = 1)) {
-            is Result.Success -> {
-                val paginated = result.data
-                val items = paginated.data.map { mapToDto(it) }
-                setState {
-                    copy(
-                        items = items,
-                        page = 1,
-                        hasNext = paginated.hasNext,
-                        isRefreshing = false,
-                    )
+            when (val result = useCases.getAll.fresh(filters = filters())) {
+                is Result.Success -> {
+                    val paginated = result.data
+                    val items = paginated.data.map { mapToDto(it) }
+                    setState {
+                        copy(
+                            items = items,
+                            page = 1,
+                            hasNext = paginated.hasNext,
+                            isRefreshing = false,
+                        )
+                    }
+                    onLoadCompleted(items.size)
                 }
-                onLoadCompleted(items.size)
-            }
-            is Result.Error -> {
-                setState { copy(isRefreshing = false, error = result.error) }
-                sendEffect(CrudListEffect.ShowError(result.error))
-                onError(result.error)
+                is Result.Error -> {
+                    setState { copy(isRefreshing = false, error = result.error) }
+                    sendEffect(CrudListEffect.ShowError(result.error))
+                    onError(result.error)
+                }
             }
         }
     }

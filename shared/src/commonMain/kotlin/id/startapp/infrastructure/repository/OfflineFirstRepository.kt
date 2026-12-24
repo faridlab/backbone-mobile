@@ -609,6 +609,41 @@ abstract class OfflineFirstRepository<T>(
         )
     }
 
+    /** The record from the server, never from the cache. Needs a connection. */
+    override suspend fun findFreshById(id: String): Result<T> =
+        fetchOneFromApi(id).also { if (it is Result.Success) cacheOne(id, it.data) }
+
+    /**
+     * A page from the server, never from the cache. On success every other cached page is dropped, as
+     * it may be as old as the one just replaced. On failure the cache is left for offline reads.
+     */
+    override suspend fun findAllFresh(
+        page: Int,
+        limit: Int,
+        sortBy: String,
+        sortDesc: Boolean,
+        filters: Map<String, String>,
+    ): Result<PaginatedApiResponse<T>> = withContext(Dispatchers.Default) {
+        val fetched = if (filters.isEmpty()) {
+            fetchListFromApi(page, limit, sortBy, sortDesc)
+        } else {
+            fetchFilteredListFromApi(page, limit, sortBy, sortDesc, filters)
+                ?: unsupported("filtered findAll()", "fetchFilteredListFromApi")
+        }
+        if (fetched is Result.Success) {
+            invalidateLists()
+            val cacheKey = if (filters.isEmpty()) {
+                listCacheKey(page, limit, sortBy, sortDesc)
+            } else {
+                filteredListCacheKey(page, limit, sortBy, sortDesc, filters)
+            }
+            try {
+                cacheDao.put(cacheKey, serializeList(fetched.data), ttl.inWholeMillisecondsLong)
+            } catch (_: Exception) { }
+        }
+        fetched
+    }
+
     /** Create on the server, then drop the cached lists. Needs a connection. */
     override suspend fun create(entity: T): Result<T> {
         val result = createInApi(entity) ?: return unsupported("create()", "createInApi")

@@ -23,8 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -124,16 +122,14 @@ fun AppTextField(
                 .fillMaxWidth()
                 .then(
                     Modifier.semantics {
-                        // Content description for accessibility
-                        contentDescription?.let {
+                        // A label drawn above the field is not part of it, so name the field here
+                        (contentDescription ?: externalLabel)?.let {
                             this.contentDescription = it
                         }
                         // Error announcement for screen readers
                         if (error != null) {
                             this.error(error)
                         }
-                        // Current value for screen readers
-                        this.text = AnnotatedString(value)
                     }
                 )
                 .then(
@@ -257,16 +253,14 @@ fun AppTextField(
                 .fillMaxWidth()
                 .then(
                     Modifier.semantics {
-                        // Content description for accessibility
-                        contentDescription?.let {
+                        // A label drawn above the field is not part of it, so name the field here
+                        (contentDescription ?: externalLabel)?.let {
                             this.contentDescription = it
                         }
                         // Error announcement for screen readers
                         if (error != null) {
                             this.error(error)
                         }
-                        // Current value for screen readers
-                        this.text = AnnotatedString(value.text)
                     }
                 )
                 .then(
