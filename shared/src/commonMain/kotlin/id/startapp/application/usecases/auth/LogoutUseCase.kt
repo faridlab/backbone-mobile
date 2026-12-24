@@ -20,4 +20,9 @@ class LogoutUseCase(
     suspend operator fun invoke(): Result<Unit> {
         return authRepository.logout()
     }
+
+    /** Ends every session of the account on the server; [invoke] still has to clear this device. */
+    suspend fun endAllSessions(): Result<Unit> {
+        return authRepository.endAllSessions()
+    }
 }

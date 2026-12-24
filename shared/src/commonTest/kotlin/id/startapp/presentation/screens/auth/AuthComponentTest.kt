@@ -1,5 +1,6 @@
 package id.startapp.presentation.screens.auth
 
+import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.resume
@@ -40,6 +41,7 @@ class AuthComponentTest {
                     LoginViewModel(
                         LoginUseCase(repository),
                         CompleteMfaLoginUseCase(repository),
+                        EnrolAtSignInUseCase(repository),
                         message,
                         Dispatchers.Unconfined,
                     )

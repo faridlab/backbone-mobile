@@ -47,6 +47,11 @@ screen. The backend has no route to send a verification code again, and it answe
 address at sign-in like a wrong password, so Login offers "Enter a verification code" whenever
 sign-up is on.
 
+An account with two-factor sign-in is asked for a code after the password. One that a policy will
+not sign in without two-factor sets it up right there: the key to add to an authenticator app, a
+code to confirm it, then the backup codes, and it is signed in once they are saved. This needs no
+option.
+
 ## Tabs
 
 Home, then the product's tabs, then the inbox if it is on, then Account. A product has room for two
@@ -70,9 +75,47 @@ read, so anything else is reached from there.
 | Profile | Name, email and the product's rows. Read only. Without a profile from the service it says so |
 | Appearance | Follow the device, light or dark; saved on the device |
 | Language | Follow the device, English or Indonesian; saved on the device |
+| Security | Change password, two-factor sign-in where the product names its routes, and sign out everywhere |
 | Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
 | About | The brand's name, the app's version and the product's links |
-| Sign out | A warning comes first while changes are unsent |
+| Sign out | Ends this device's session only. A warning comes first while changes are unsent |
+
+### Signing out
+
+"Sign out" sends the refresh token with `"scope": "session"` and clears this device whether or not
+the server can be reached, as it always did. "Sign out everywhere" asks first, then gives the same
+warning about unsent changes. It refreshes the session and sends `"scope": "all"`: the backend
+answers success to a token it does not know and ends nothing, and a token it has just issued is one
+it knows. Unless the server confirms, the person stays signed in and is told so. If the session had
+already ended, this device is cleared and the person is told that others may still be signed in.
+
+A backend that does not know `scope` yet ignores it, so there both of them end every session of the
+account.
+
+### Password
+
+Change password sends the current and new password with the stored refresh token. The server keeps
+this session, ends the account's others (their access tokens work until they expire) and issues no
+new tokens. A 401 from this route does not sign the person out.
+
+### Two-factor sign-in
+
+Off unless the product says where its service mounts the identity module's self-service routes
+(`/mfa`, `/mfa/enrolment`, `/mfa/enrolment/confirm`, `/mfa/backup-codes/regenerate`,
+`/mfa/disable`), behind authentication:
+
+```kotlin
+AppShell(account = AccountContent(twoFactorPath = "api/v1/me")) // answers at /api/v1/me/mfa
+```
+
+The path is below the service's address. Account then shows whether it is on, and turns it on or
+off and renews the backup codes. The server asks for no password to turn it on; turning it off takes
+a code or a backup code, and new codes take a code.
+
+The setup key, codes and passwords are held in memory only, never in saved navigation state, and
+requests with `mfa` in their path are left out of the HTTP log. Copying the key or the backup codes
+takes a tap; Android is told that the copy is sensitive, iOS offers no such mark here. There is no
+QR code: the key is copied, or the `otpauth://` link opens an authenticator app.
 
 ## Adding to the app
 
@@ -141,8 +184,8 @@ user without it; this only hides it, and the server still decides.
 
 ### Account
 
-`AccountContent` adds rows about the user, sections that open screens of the product's, and links
-under About. It can also leave out the appearance or language choice; what was saved before still
+`AccountContent` adds rows about the user, sections that open screens of the product's, links
+under About, and where two-factor sign-in is. It can also leave out the appearance or language choice; what was saved before still
 applies.
 
 ```kotlin

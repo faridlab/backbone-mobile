@@ -1,5 +1,6 @@
 package id.startapp.presentation.root
 
+import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import androidx.compose.runtime.Composable
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
@@ -85,6 +86,7 @@ class RootComponentTest {
                     LoginViewModel(
                         LoginUseCase(repository),
                         CompleteMfaLoginUseCase(repository),
+                        EnrolAtSignInUseCase(repository),
                         message,
                         Dispatchers.Unconfined,
                     )

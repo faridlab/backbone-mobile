@@ -142,11 +142,12 @@ object HttpClientFactory {
             }
             // Device logs are readable by others (bug reports, shared consoles), so no credential may
             // reach them. Auth requests are left out whole: their bodies are passwords and tokens. So
-            // are notification requests, whose answers are personal text.
+            // are notification requests, whose answers are personal text, and two-factor requests,
+            // whose bodies are the setup secret and codes, wherever a service mounts them.
             sanitizeHeader { header -> header == HttpHeaders.Authorization }
             filter { request ->
                 val url = request.url.buildString()
-                !ApiConfig.Auth.isAuthUrl(url) && "/notifications/" !in url
+                !ApiConfig.Auth.isAuthUrl(url) && "/notifications/" !in url && "mfa" !in request.url.pathSegments
             }
             // Custom logger that keeps the request line, headers, and JSON bodies
             // but replaces binary/multipart bodies (e.g. file/image uploads) with a

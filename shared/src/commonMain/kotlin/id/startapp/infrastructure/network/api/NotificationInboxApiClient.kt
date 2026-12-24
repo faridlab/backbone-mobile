@@ -2,20 +2,15 @@ package id.startapp.infrastructure.network.api
 
 import id.startapp.domain.notification.InboxNotification
 import id.startapp.domain.notification.NotificationInbox
-import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.ApiConfig
 import id.startapp.infrastructure.network.apiCall
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
-import io.ktor.client.statement.HttpResponse
 import io.ktor.http.encodeURLPathPart
-import io.ktor.serialization.ContentConvertException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 /**
  * The inbox routes of the backend's identity module.
@@ -32,11 +27,11 @@ class NotificationInboxApiClient(
         httpClient.get("$baseUrl/notifications/me") {
             parameter("page", page)
             parameter("limit", limit)
-        }.read<NotificationListResponse>().data.map { it.toNotification() }
+        }.readSensitive<NotificationListResponse>().data.map { it.toNotification() }
     }
 
     override suspend fun unreadCount(): Result<Long> = apiCall {
-        httpClient.get("$baseUrl/notifications/me/unread-count").read<UnreadCountResponse>().data.count
+        httpClient.get("$baseUrl/notifications/me/unread-count").readSensitive<UnreadCountResponse>().data.count
     }
 
     override suspend fun markRead(id: String): Result<Unit> = apiCall {
@@ -47,15 +42,6 @@ class NotificationInboxApiClient(
     override suspend fun markAllRead(): Result<Unit> = apiCall {
         httpClient.post("$baseUrl/notifications/me/read-all")
         Unit
-    }
-
-    // A parse error quotes the answer it failed on, and the error is sent on to crash reports.
-    private suspend inline fun <reified T> HttpResponse.read(): T = try {
-        body<T>()
-    } catch (_: ContentConvertException) {
-        throw NetworkError.UnknownError()
-    } catch (_: SerializationException) {
-        throw NetworkError.UnknownError()
     }
 }
 

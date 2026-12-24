@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.auth.repository.AuthRepository
@@ -50,6 +51,16 @@ class AuthRepositoryImpl(
         }
     }
 
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> =
+        authApiClient.startTwoFactorEnrolment(mfaToken)
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<List<String>> {
+        return when (val result = authApiClient.confirmTwoFactorEnrolment(mfaToken, code)) {
+            is Result.Success -> startSession(result.data.token).map { result.data.backupCodes }
+            is Result.Error -> result
+        }
+    }
+
     /**
      * Store the token of a fresh sign-in. Unless the token names the same user the data on this
      * device belongs to, that data is deleted first; if it cannot be, nobody is signed in.
@@ -83,7 +94,7 @@ class AuthRepositoryImpl(
     override suspend fun logout(): Result<Unit> {
         try {
             // The server can only revoke the session it is told about
-            tokenStorage.getRefreshToken()?.let { authApiClient.logout(it) }
+            tokenStorage.getRefreshToken()?.let { authApiClient.logout(it, everywhere = false) }
             // Clear local tokens, cached profile
             tokenStorage.clearToken()
             profileCache?.clear()
@@ -93,6 +104,18 @@ class AuthRepositoryImpl(
             profileCache?.clear()
         }
         return clearLocalUserData()
+    }
+
+    override suspend fun endAllSessions(): Result<Unit> {
+        // The server answers success to a token it no longer knows, and ends nothing then. A token it
+        // has just issued is one it knows.
+        val token = when (val refreshed = refreshToken()) {
+            is Result.Success -> refreshed.data
+            is Result.Error -> return refreshed
+        }
+        val ended = authApiClient.logout(token.refreshToken, everywhere = true)
+        if (ended is Result.Success) tokenStorage.clearToken()
+        return ended
     }
 
     override suspend fun refreshToken(): Result<AuthToken> {
@@ -145,6 +168,16 @@ class AuthRepositoryImpl(
 
     override suspend fun resendVerification(email: String): Result<Unit> {
         return authApiClient.resendVerification(email)
+    }
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit> {
+        val refreshToken = tokenStorage.getRefreshToken()
+            ?: return Result.Error(NetworkError.Unauthorized())
+        return authApiClient.changePassword(refreshToken, currentPassword, newPassword, confirmPassword)
     }
 
     override suspend fun requestPasswordReset(email: String): Result<Unit> {

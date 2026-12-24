@@ -2,7 +2,9 @@ package id.startapp.infrastructure.di
 
 import app.cash.sqldelight.db.SqlDriver
 import id.startapp.application.demo.TodoService
+import id.startapp.application.usecases.auth.ChangePasswordUseCase
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
+import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.application.usecases.auth.LogoutUseCase
@@ -154,7 +156,9 @@ val useCaseModule = module {
     // Written out: factoryOf would also ask Koin for the rate limiter, which has a default.
     factory { LoginUseCase(authRepository = get()) }
     factoryOf(::CompleteMfaLoginUseCase)
+    factoryOf(::EnrolAtSignInUseCase)
     factoryOf(::LogoutUseCase)
+    factoryOf(::ChangePasswordUseCase)
     factoryOf(::RefreshTokenUseCase)
     factoryOf(::GetCurrentUserUseCase)
     factory { RegisterUseCase(authRepository = get()) }

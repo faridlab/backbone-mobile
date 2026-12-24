@@ -16,4 +16,16 @@ sealed interface LoginResult {
      * @property expiresIn Seconds until [mfaToken] stops working
      */
     data class TwoFactorRequired(val mfaToken: String, val expiresIn: Long) : LoginResult
+
+    /**
+     * The password was right, but a policy requires two-factor sign-in to be set up first. No
+     * session exists yet.
+     *
+     * @property mfaToken Short-lived credential for the enrolment; keep it in memory only
+     * @property expiresIn Seconds until [mfaToken] stops working
+     */
+    data class TwoFactorSetupRequired(val mfaToken: String, val expiresIn: Long) : LoginResult {
+        // The default would print the token.
+        override fun toString(): String = "TwoFactorSetupRequired"
+    }
 }

@@ -99,6 +99,8 @@ data class OnboardingPage(
  * @property aboutLinks pages linked under About, such as the terms
  * @property showAppearance whether light and dark are offered
  * @property showLanguage whether the language is offered
+ * @property twoFactorPath where the service mounts its two-factor routes below its address, such as
+ * `api/v1/me` for `/api/v1/me/mfa`; null leaves two-factor sign-in off Account
  */
 class AccountContent(
     val profileRows: (User) -> List<ProfileRow> = { emptyList() },
@@ -106,6 +108,7 @@ class AccountContent(
     val aboutLinks: List<AboutLink> = emptyList(),
     val showAppearance: Boolean = true,
     val showLanguage: Boolean = true,
+    val twoFactorPath: String? = null,
 ) {
     init {
         val items = settings.flatMap { it.items }

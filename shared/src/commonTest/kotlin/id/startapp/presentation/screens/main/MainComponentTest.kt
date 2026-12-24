@@ -1,5 +1,9 @@
 package id.startapp.presentation.screens.main
 
+import id.startapp.presentation.screens.account.TwoFactorViewModel
+import id.startapp.presentation.screens.account.TwoFactorIntent
+import id.startapp.presentation.screens.account.FakeTwoFactorSettings
+import id.startapp.presentation.screens.account.ChangePasswordIntent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.Composable
@@ -91,6 +95,7 @@ class MainComponentTest {
         hasNotes: Boolean = true,
         inbox: FakeNotificationInbox? = null,
         shell: AppShell = this@MainComponentTest.shell,
+        twoFactor: FakeTwoFactorSettings? = null,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -122,6 +127,7 @@ class MainComponentTest {
                         shell = shell,
                         words = Words(storage),
                         appearance = Appearance(storage),
+                        twoFactorViewModel = twoFactor?.let { { TwoFactorViewModel(it, Dispatchers.Unconfined) } },
                     ),
                 ),
                 isOnline = flowOf(true),
@@ -153,6 +159,48 @@ class MainComponentTest {
         val homeNotes: ResourceComponent<Note, NoteForm>?
             get() = (assertIs<Child.Home>(child).component.openResource.value.child?.instance as NoteContent?)
                 ?.component
+    }
+
+    @Test
+    fun `two-factor is hidden unless the product says where the service has it`() {
+        val account = Host().account
+
+        assertFalse(account.offersTwoFactor)
+        account.openTwoFactor()
+        assertIs<AccountComponent.Child.Overview>(account.stack.value.active.instance)
+    }
+
+    @Test
+    fun `a restored two-factor screen that is no longer offered is closed`() {
+        val before = Host(twoFactor = FakeTwoFactorSettings())
+        before.account.openTwoFactor()
+
+        val restored = Host(before.savedState())
+
+        assertIs<AccountComponent.Child.Overview>(restored.account.stack.value.active.instance)
+    }
+
+    @Test
+    fun `the saved state holds no password and no secret or code`() {
+        val host = Host(twoFactor = FakeTwoFactorSettings())
+        val account = host.account
+        account.openChangePassword()
+        assertIs<AccountComponent.Child.ChangePassword>(account.stack.value.active.instance)
+            .viewModel.onIntent(ChangePasswordIntent.CurrentChanged("typedSecret1"))
+        account.close()
+        account.openTwoFactor()
+        val twoFactor = assertIs<AccountComponent.Child.TwoFactor>(account.stack.value.active.instance).viewModel
+        twoFactor.onIntent(TwoFactorIntent.TurnOn)
+        twoFactor.onIntent(TwoFactorIntent.CodeChanged("987654"))
+
+        val saved = Json.encodeToString(SerializableContainer.serializer(), host.state.save())
+        val restored = Host(host.savedState(), twoFactor = FakeTwoFactorSettings())
+
+        val screens = restored.account.stack.value.items
+        val configs = screens.joinToString { it.configuration.toString() } + saved
+        assertIs<AccountComponent.Child.TwoFactor>(screens.last().instance)
+        val secrets = listOf("typedSecret1", "987654", FakeTwoFactorSettings.SETUP.secret)
+        assertTrue(secrets.none { it in configs }, configs)
     }
 
     private val ResourceComponent<*, *>.depth get() = stack.value.items.size

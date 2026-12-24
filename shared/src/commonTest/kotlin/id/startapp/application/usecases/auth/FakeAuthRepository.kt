@@ -1,5 +1,6 @@
 package id.startapp.application.usecases.auth
 
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
@@ -86,7 +87,44 @@ class FakeAuthRepository : AuthRepository {
         return refreshTokenResult
     }
 
-    override suspend fun logout(): Result<Unit> = logoutResult
+    var startEnrolmentResult: Result<TwoFactorSetup> =
+        Result.Success(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"))
+    var confirmEnrolmentResult: Result<List<String>> = Result.Success(listOf("backup-1", "backup-2"))
+
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> {
+        formCall("enrol $mfaToken")
+        return startEnrolmentResult
+    }
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<List<String>> {
+        formCall("enrol-confirm $mfaToken $code")
+        return confirmEnrolmentResult
+    }
+
+    var changePasswordResult: Result<Unit> = Result.Success(Unit)
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> {
+        formCall("change $currentPassword $newPassword")
+        return changePasswordResult
+    }
+
+    var logoutCallCount = 0
+    var endAllSessionsResult: Result<Unit> = Result.Success(Unit)
+    var endAllSessionsCallCount = 0
+
+    override suspend fun logout(): Result<Unit> {
+        logoutCallCount++
+        return logoutResult
+    }
+
+    override suspend fun endAllSessions(): Result<Unit> {
+        endAllSessionsCallCount++
+        return endAllSessionsResult
+    }
 
     override suspend fun refreshToken(): Result<AuthToken> = refreshTokenResult
 

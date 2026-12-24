@@ -30,12 +30,15 @@ object ApiConfig {
     object Auth {
         val LOGIN: String get() = "$baseUrl/auth/login"
         val LOGIN_MFA: String get() = "$baseUrl/auth/login/mfa"
+        val LOGIN_MFA_ENROLMENT: String get() = "$baseUrl/auth/login/mfa/enrolment"
+        val LOGIN_MFA_ENROLMENT_CONFIRM: String get() = "$baseUrl/auth/login/mfa/enrolment/confirm"
         val REGISTER: String get() = "$baseUrl/auth/register"
         val REFRESH: String get() = "$baseUrl/auth/refresh"
         val LOGOUT: String get() = "$baseUrl/auth/logout"
         val ME: String get() = "$baseUrl/auth/me"
         val FORGOT_PASSWORD: String get() = "$baseUrl/auth/forgot-password"
         val RESET_PASSWORD: String get() = "$baseUrl/auth/reset-password"
+        val CHANGE_PASSWORD: String get() = "$baseUrl/auth/change-password"
         val VERIFY_EMAIL: String get() = "$baseUrl/auth/verify-email"
         val RESEND_VERIFICATION: String get() = "$baseUrl/auth/resend-verification"
 
@@ -46,8 +49,10 @@ object ApiConfig {
 
         /**
          * Whether [url] is an auth endpoint that is called without a session. Its 401 means "these
-         * credentials were refused", not "the access token expired".
+         * credentials were refused", not "the access token expired". The profile and a person's own
+         * two-factor settings need the session, also when a service mounts them under the auth path.
          */
-        fun isPublic(url: String): Boolean = isAuthUrl(url) && url != ME
+        fun isPublic(url: String): Boolean =
+            isAuthUrl(url) && url != ME && ("/mfa" !in url || "/login/mfa" in url)
     }
 }

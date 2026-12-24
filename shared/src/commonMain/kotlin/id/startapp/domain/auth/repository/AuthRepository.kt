@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
@@ -34,6 +35,16 @@ interface AuthRepository {
      */
     suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
 
+    /** Start the enrolment a sign-in that answered [LoginResult.TwoFactorSetupRequired] is held for. */
+    suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup>
+
+    /**
+     * Confirm that enrolment, which also signs in.
+     *
+     * @return the backup codes, which are not answered again
+     */
+    suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<List<String>>
+
     /**
      * Authenticate a user with OAuth provider.
      *
@@ -44,13 +55,22 @@ interface AuthRepository {
     suspend fun loginWithOAuth(provider: String, token: String): Result<AuthToken>
 
     /**
-     * Logout the current user.
+     * Sign out on this device.
      *
-     * Clears stored tokens and optionally invalidates them on the server.
+     * Ends this session on the server if it can be reached, and clears what is stored here either way.
      *
      * @return Result indicating success or failure
      */
     suspend fun logout(): Result<Unit>
+
+    /**
+     * End every session of the account on the server, this one included. Nothing stored here is
+     * cleared except the token, and only after the server confirmed; [logout] does the rest.
+     *
+     * @return [id.startapp.domain.types.NetworkError.Unauthorized] when this session had already
+     * ended, so nothing could be asked of the server
+     */
+    suspend fun endAllSessions(): Result<Unit>
 
     /**
      * Refresh the access token using the refresh token.
@@ -117,6 +137,19 @@ interface AuthRepository {
      * @return Result indicating success or failure
      */
     suspend fun resendVerification(email: String): Result<Unit>
+
+    /**
+     * Change the signed-in person's password. This session stays signed in; the server ends the
+     * account's others.
+     *
+     * @return [id.startapp.domain.types.NetworkError.Unauthorized] when the server does not accept
+     * this session
+     */
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
 
     /**
      * Request a password reset email.

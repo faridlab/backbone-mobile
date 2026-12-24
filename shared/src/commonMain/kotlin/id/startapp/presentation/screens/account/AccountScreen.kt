@@ -59,6 +59,8 @@ fun AccountScreen(component: AccountComponent, isOnline: Boolean) {
         when (val child = created.instance) {
             AccountComponent.Child.Overview -> Overview(component, isOnline)
             is AccountComponent.Child.Section -> child.content.Content()
+            is AccountComponent.Child.ChangePassword -> ChangePasswordScreen(child.viewModel, component::close)
+            is AccountComponent.Child.TwoFactor -> TwoFactorScreen(child.viewModel, component::close)
             AccountComponent.Child.Removed -> Unit
         }
     }
@@ -77,7 +79,7 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
         ) {
             Column(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth()) {
                 Profile(component, main.user)
-                // A Security heading, for the password and the second sign-in step, goes here.
+                Security(component, state)
                 if (shell.account.showAppearance) AppearanceChoice(component)
                 if (shell.account.showLanguage) LanguageChoice(component)
                 Sync(component.sync, isOnline)
@@ -96,6 +98,44 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
         }
     }
     state.unsentChanges?.let { UnsentChangesDialog(it, component.viewModel::onIntent) }
+    if (state.isConfirmingEverywhere) EverywhereDialog(component.viewModel::onIntent)
+}
+
+@Composable
+private fun Security(component: AccountComponent, state: AccountState) {
+    val words = LocalWords.current
+    Heading(words("security.title"))
+    Row(words("security.password.title"), onClick = component::openChangePassword)
+    if (component.offersTwoFactor) Row(words("two_factor.title"), onClick = component::openTwoFactor)
+    Row(
+        words("security.sign_out_everywhere"),
+        onClick = { component.viewModel.onIntent(AccountIntent.SignOutEverywhere) }
+            .takeUnless { state.isSigningOut },
+    )
+    if (state.everywhereFailed) {
+        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Row(words("security.everywhere_failed"), isProblem = true)
+        }
+    }
+}
+
+@Composable
+private fun EverywhereDialog(onIntent: (AccountIntent) -> Unit) {
+    val words = LocalWords.current
+    AlertDialog(
+        onDismissRequest = { onIntent(AccountIntent.CancelSignOut) },
+        title = { Text(words("security.everywhere_title")) },
+        text = { Text(words("security.everywhere_body")) },
+        confirmButton = {
+            TertiaryButton(
+                text = words("security.sign_out_everywhere"),
+                onClick = { onIntent(AccountIntent.ConfirmEverywhere) },
+            )
+        },
+        dismissButton = {
+            TertiaryButton(text = words("common.cancel"), onClick = { onIntent(AccountIntent.CancelSignOut) })
+        },
+    )
 }
 
 /** The service may offer no profile route; then there is nothing to say about who is signed in. */

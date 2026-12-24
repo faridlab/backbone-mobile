@@ -60,4 +60,81 @@ class AccountViewModelTest {
         assertTrue(vm.currentState.isSignedOut)
         assertNotNull(vm.currentState.signOutProblem)
     }
+
+    @Test
+    fun `sign out ends this device only`() {
+        viewModel().onIntent(AccountIntent.SignOut)
+
+        assertEquals(1, repository.logoutCallCount)
+        assertEquals(0, repository.endAllSessionsCallCount)
+    }
+
+    @Test
+    fun `signing out everywhere asks first`() {
+        val vm = viewModel()
+
+        vm.onIntent(AccountIntent.SignOutEverywhere)
+        assertTrue(vm.currentState.isConfirmingEverywhere)
+        assertEquals(0, repository.endAllSessionsCallCount)
+
+        vm.onIntent(AccountIntent.CancelSignOut)
+        assertEquals(false, vm.currentState.isConfirmingEverywhere)
+        assertEquals(false, vm.currentState.isSignedOut)
+
+        vm.onIntent(AccountIntent.SignOutEverywhere)
+        vm.onIntent(AccountIntent.ConfirmEverywhere)
+
+        assertTrue(vm.currentState.isSignedOut)
+        assertNull(vm.currentState.signOutProblem)
+        assertEquals(1, repository.endAllSessionsCallCount)
+        assertEquals(1, repository.logoutCallCount)
+    }
+
+    @Test
+    fun `signing out everywhere still warns about unsent changes`() {
+        unsent = 2
+        val vm = viewModel()
+
+        vm.onIntent(AccountIntent.SignOutEverywhere)
+        vm.onIntent(AccountIntent.ConfirmEverywhere)
+        assertEquals(2, vm.currentState.unsentChanges)
+        assertEquals(0, repository.endAllSessionsCallCount)
+
+        vm.onIntent(AccountIntent.ConfirmSignOut)
+
+        assertTrue(vm.currentState.isSignedOut)
+        assertEquals(1, repository.endAllSessionsCallCount)
+    }
+
+    @Test
+    fun `an unconfirmed sign out everywhere signs nobody out`() {
+        repository.endAllSessionsResult = Result.Error(NetworkError.ConnectivityError())
+        val vm = viewModel()
+
+        vm.onIntent(AccountIntent.SignOutEverywhere)
+        vm.onIntent(AccountIntent.ConfirmEverywhere)
+
+        assertEquals(false, vm.currentState.isSignedOut)
+        assertEquals(false, vm.currentState.isSigningOut)
+        assertTrue(vm.currentState.everywhereFailed)
+        assertEquals(0, repository.logoutCallCount)
+
+        // The plain sign out afterwards ends this device only.
+        vm.onIntent(AccountIntent.SignOut)
+        assertTrue(vm.currentState.isSignedOut)
+        assertEquals(1, repository.endAllSessionsCallCount)
+    }
+
+    @Test
+    fun `a session that had already ended is signed out here and said to be unconfirmed elsewhere`() {
+        repository.endAllSessionsResult = Result.Error(NetworkError.Unauthorized())
+        val vm = viewModel()
+
+        vm.onIntent(AccountIntent.SignOutEverywhere)
+        vm.onIntent(AccountIntent.ConfirmEverywhere)
+
+        assertTrue(vm.currentState.isSignedOut)
+        assertEquals(1, repository.logoutCallCount)
+        assertEquals("security.everywhere_unconfirmed", vm.currentState.signOutProblem)
+    }
 }

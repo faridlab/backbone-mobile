@@ -1,9 +1,11 @@
 package id.startapp.infrastructure.network.api
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.SerializationException
+import id.startapp.domain.types.NetworkError
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
-import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.UserRole
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -25,7 +27,7 @@ import kotlinx.serialization.Serializable
  */
 class AuthApiClient(
     private val httpClient: HttpClient
-) : AuthApi {
+) : AuthApi, SecondFactorApi by SecondFactorApiClient(httpClient) {
 
     /**
      * Login with email and password.
@@ -36,33 +38,16 @@ class AuthApiClient(
      */
     override suspend fun login(email: String, password: String): Result<LoginResult> {
         return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.LOGIN) {
-                contentType(ContentType.Application.Json)
-                setBody(LoginRequestDto(email = email, password = password))
+            try {
+                val response = httpClient.post(ApiConfig.Auth.LOGIN) {
+                    contentType(ContentType.Application.Json)
+                    setBody(LoginRequestDto(email = email, password = password))
+                }
+                response.body<LoginResponse>().toLoginResult()
+            } catch (e: NetworkError.Forbidden) {
+                // A policy holds the sign-in until two-factor is set up, and says so with a 403.
+                enrolmentChallenge(e.errorBody) ?: throw e
             }
-            response.body<LoginResponse>().toLoginResult()
-        }
-    }
-
-    /**
-     * Send the second factor. The answer carries tokens exactly as login does.
-     *
-     * @param mfaToken The token the password step answered with
-     * @param factor An authenticator code or a backup code
-     */
-    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
-        return apiCall {
-            val response = httpClient.post(ApiConfig.Auth.LOGIN_MFA) {
-                contentType(ContentType.Application.Json)
-                setBody(
-                    MfaLoginRequestDto(
-                        mfaToken = mfaToken,
-                        code = (factor as? SecondFactor.AuthenticatorCode)?.value,
-                        backupCode = (factor as? SecondFactor.BackupCode)?.value
-                    )
-                )
-            }
-            response.body<LoginResponse>().toAuthToken()
         }
     }
 
@@ -177,14 +162,34 @@ class AuthApiClient(
     /**
      * Logout the current user.
      *
-     * @param refreshToken The refresh token whose owner's sessions the server revokes
+     * A backend older than the `scope` field ignores it and ends every session either way.
+     *
+     * @param refreshToken Names the session to end, and its owner
+     * @param everywhere ends all of the owner's sessions
      * @return Result indicating success or failure
      */
-    override suspend fun logout(refreshToken: String): Result<Unit> {
+    override suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit> {
         return apiCall {
             httpClient.post(ApiConfig.Auth.LOGOUT) {
                 contentType(ContentType.Application.Json)
-                setBody(RefreshTokenRequestDto(refreshToken = refreshToken))
+                setBody(LogoutRequestDto(refreshToken, scope = if (everywhere) "all" else "session"))
+            }
+            Unit
+        }
+    }
+
+    override suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit> {
+        return apiCall {
+            httpClient.post(ApiConfig.Auth.CHANGE_PASSWORD) {
+                contentType(ContentType.Application.Json)
+                setBody(
+                    ChangePasswordRequestDto(refreshToken, currentPassword, newPassword, confirmPassword)
+                )
             }
             Unit
         }
@@ -249,19 +254,28 @@ private data class LoginRequestDto(
 )
 
 @Serializable
-private data class MfaLoginRequestDto(
-    @SerialName("mfa_token")
-    val mfaToken: String,
-    // Exactly one of the two is sent: the client leaves out nulls.
-    val code: String? = null,
-    @SerialName("backup_code")
-    val backupCode: String? = null
-)
-
-@Serializable
 private data class RefreshTokenRequestDto(
     @SerialName("refresh_token")
     val refreshToken: String
+)
+
+@Serializable
+private data class ChangePasswordRequestDto(
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    @SerialName("current_password")
+    val currentPassword: String,
+    @SerialName("new_password")
+    val newPassword: String,
+    @SerialName("confirm_password")
+    val confirmPassword: String
+)
+
+@Serializable
+private data class LogoutRequestDto(
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    val scope: String
 )
 
 @Serializable
@@ -306,6 +320,31 @@ private data class ResetPasswordRequestDto(
 
 // ── Response DTOs ────────────────────────────────────────────────────────────
 
+private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
+
+@Serializable
+private data class EnrolmentChallengeDto(
+    val code: String,
+    @SerialName("mfa_token")
+    val mfaToken: String,
+    @SerialName("expires_in")
+    val expiresIn: Long
+)
+
+private val challengeJson = Json { ignoreUnknownKeys = true }
+
+/** The challenge in the body of a 403, or null when the refusal is another one. */
+private fun enrolmentChallenge(body: String?): LoginResult.TwoFactorSetupRequired? {
+    val challenge = try {
+        challengeJson.decodeFromString<EnrolmentChallengeDto>(body.orEmpty())
+    } catch (_: SerializationException) {
+        // Not this refusal; the caller keeps the error it has.
+        return null
+    }
+    if (challenge.code != ENROLMENT_REQUIRED_CODE) return null
+    return LoginResult.TwoFactorSetupRequired(challenge.mfaToken, challenge.expiresIn)
+}
+
 @Serializable
 private data class MessageResponse(
     val message: String
@@ -316,7 +355,7 @@ private data class MessageResponse(
  * `mfa_required` and an `mfa_token` instead of them.
  */
 @Serializable
-private data class LoginResponse(
+internal data class LoginResponse(
     @SerialName("access_token")
     val accessToken: String? = null,
     @SerialName("refresh_token")

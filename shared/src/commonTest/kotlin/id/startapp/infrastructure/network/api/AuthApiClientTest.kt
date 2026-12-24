@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.network.api
 
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
@@ -28,10 +29,12 @@ import kotlin.test.assertTrue
 class AuthApiClientTest {
 
     private var sentBody = ""
+    private var sentUrl = ""
     private var sentContentType: ContentType? = null
 
     private fun clientAnswering(body: String, status: HttpStatusCode = HttpStatusCode.OK): AuthApiClient {
         val engine = MockEngine { request ->
+            sentUrl = request.url.toString()
             sentBody = request.body.toByteArray().decodeToString()
             sentContentType = request.body.contentType?.withoutParameters()
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -112,11 +115,77 @@ class AuthApiClientTest {
     }
 
     @Test
+    fun `a policy that requires enrolment answers with the challenge for it`() = runTest {
+        val client = clientAnswering(
+            """{"error":"x","code":"MFA_ENROLMENT_REQUIRED","enrolment_required":true,"mfa_token":"m","expires_in":600}""",
+            HttpStatusCode.Forbidden,
+        )
+
+        val result = client.login("me@example.com", "secret")
+
+        assertEquals(LoginResult.TwoFactorSetupRequired(mfaToken = "m", expiresIn = 600), result.getOrThrow())
+    }
+
+    @Test
+    fun `any other refusal of a sign-in stays an error`() = runTest {
+        val client = clientAnswering("""{"error":"Origin not allowed"}""", HttpStatusCode.Forbidden)
+
+        val error = assertIs<Result.Error>(client.login("me@example.com", "secret")).error
+
+        assertIs<NetworkError.Forbidden>(error)
+    }
+
+    @Test
+    fun `enrolment during sign-in is started with the challenge`() = runTest {
+        val client = clientAnswering("""{"device_id":"d","secret":"SECRETKEY","otpauth_url":"otpauth://totp/x"}""")
+
+        val result = client.startTwoFactorEnrolment("m")
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/login/mfa/enrolment"), sentUrl)
+        assertEquals("m", sentJson().text("mfa_token"))
+        assertEquals(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"), result.getOrThrow())
+    }
+
+    @Test
+    fun `confirming that enrolment answers the tokens and the backup codes`() = runTest {
+        val client = clientAnswering(
+            """{"access_token":"a","refresh_token":"r","expires_in":900,"backup_codes":["a1","b2"]}"""
+        )
+
+        val result = client.confirmTwoFactorEnrolment("m", "123456").getOrThrow()
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/login/mfa/enrolment/confirm"), sentUrl)
+        assertEquals("m", sentJson().text("mfa_token"))
+        assertEquals("123456", sentJson().text("code"))
+        assertEquals("a", result.token.accessToken)
+        assertEquals("r", result.token.refreshToken)
+        assertEquals(listOf("a1", "b2"), result.backupCodes)
+    }
+
+    @Test
+    fun `an unreadable enrolment answer is not quoted in the error`() = runTest {
+        val client = clientAnswering("""{"secret":"SECRETKEY"}""")
+
+        val error = assertIs<Result.Error>(client.startTwoFactorEnrolment("m")).error
+
+        assertIs<NetworkError.UnknownError>(error)
+        assertTrue("SECRETKEY" !in "$error ${error.cause}")
+    }
+
+    @Test
     fun `logout sends the refresh token the backend must revoke`() = runTest {
-        val result = clientAnswering("""{"message":"Logged out"}""").logout("r1")
+        val result = clientAnswering("""{"message":"Logged out"}""").logout("r1", everywhere = false)
 
         assertTrue(result.isSuccess)
         assertEquals("r1", sentJson().text("refresh_token"))
+        assertEquals("session", sentJson().text("scope"))
+    }
+
+    @Test
+    fun `logout everywhere asks for every session`() = runTest {
+        clientAnswering("""{"message":"Logged out"}""").logout("r1", everywhere = true)
+
+        assertEquals("all", sentJson().text("scope"))
     }
 
     @Test
@@ -199,5 +268,30 @@ class AuthApiClientTest {
         ).requestPasswordReset("me@example.com")
         val error = assertIs<NetworkError.TooManyRequests>(assertIs<Result.Error>(throttled).error)
         assertEquals("Too many attempts. Please try again later.", error.message)
+    }
+
+    @Test
+    fun `change password sends the session and both passwords to the auth route`() = runTest {
+        val client = clientAnswering("""{"message":"Password has been changed"}""")
+
+        assertTrue(client.changePassword("r1", "old secret", "new secret1", "new secret1").isSuccess)
+
+        assertTrue(sentUrl.endsWith("/api/v1/auth/change-password"), sentUrl)
+        assertEquals("r1", sentJson().text("refresh_token"))
+        assertEquals("old secret", sentJson().text("current_password"))
+        assertEquals("new secret1", sentJson().text("new_password"))
+        assertEquals("new secret1", sentJson().text("confirm_password"))
+    }
+
+    @Test
+    fun `a wrong current password is reported with the reason`() = runTest {
+        val client = clientAnswering("""{"error":"Current password is incorrect"}""", HttpStatusCode.BadRequest)
+
+        val error = assertIs<Result.Error>(client.changePassword("r1", "no", "new secret1", "new secret1")).error
+
+        assertEquals(
+            "Current password is incorrect",
+            assertIs<NetworkError.ValidationError>(error).errors.values.single(),
+        )
     }
 }

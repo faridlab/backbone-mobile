@@ -1,5 +1,7 @@
 package id.startapp.presentation.screens.account
 
+import id.startapp.application.usecases.auth.ChangePasswordUseCase
+import id.startapp.application.usecases.auth.FakeAuthRepository
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.infrastructure.sync.SyncTestBed
 import id.startapp.infrastructure.sync.syncViewModel
@@ -12,10 +14,13 @@ fun accountDependencies(
     shell: AppShell = AppShell(),
     words: Words = Words(FakeKeyValueStorage()),
     appearance: Appearance = Appearance(FakeKeyValueStorage()),
+    twoFactorViewModel: (() -> TwoFactorViewModel)? = null,
 ) = AccountDependencies(
     shell = shell,
     words = words,
     appearance = appearance,
     syncViewModel = { SyncTestBed().syncViewModel() },
+    changePasswordViewModel = { ChangePasswordViewModel(ChangePasswordUseCase(FakeAuthRepository())) },
+    twoFactorViewModel = twoFactorViewModel,
     version = "1.2.3",
 )

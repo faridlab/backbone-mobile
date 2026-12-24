@@ -32,7 +32,7 @@ class AuthDependencies(
 
 fun authDependencies(koin: Koin) = AuthDependencies(
     options = koin.get<AppShell>().auth,
-    loginViewModel = { message -> LoginViewModel(koin.get(), koin.get(), message) },
+    loginViewModel = { message -> LoginViewModel(koin.get(), koin.get(), koin.get(), message) },
     formViewModel = { form, email ->
         AuthFormViewModel(form, email, AuthFormUseCases(koin.get(), koin.get(), koin.get(), koin.get()))
     },

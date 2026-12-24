@@ -8,7 +8,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.input.KeyboardType
 import id.startapp.presentation.screens.auth.AuthPage
+import id.startapp.presentation.screens.auth.BackupCodesStep
 import id.startapp.presentation.screens.auth.LoginLinks
+import id.startapp.presentation.screens.auth.TwoFactorSetupStep
 import id.startapp.presentation.ui.components.button.LinkButton
 import id.startapp.presentation.ui.components.button.PrimaryButtonFullWidth
 import id.startapp.presentation.ui.components.input.AppTextField
@@ -21,7 +23,12 @@ fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks) {
     val onIntent = viewModel::onIntent
 
     val words = LocalWords.current
-    val title = if (state.step == LoginStep.Password) "login.title" else "login.two_factor_title"
+    val title = when (state.step) {
+        LoginStep.Password -> "login.title"
+        LoginStep.Code -> "login.two_factor_title"
+        LoginStep.SetUpTwoFactor -> "two_factor.title"
+        LoginStep.BackupCodes -> "two_factor.codes_title"
+    }
     AuthPage(title = words(title), message = state.message) {
         state.notice?.let {
             Text(
@@ -36,6 +43,8 @@ fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks) {
                 Links(state, links)
             }
             LoginStep.Code -> CodeStep(state, onIntent)
+            LoginStep.SetUpTwoFactor -> SetupStep(state, onIntent)
+            LoginStep.BackupCodes -> BackupCodesStep(state.backupCodes) { onIntent(LoginIntent.FinishSetup) }
         }
     }
 }
@@ -95,6 +104,31 @@ private fun CodeStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
         onClick = { onIntent(LoginIntent.ToggleBackupCode) },
         enabled = !state.isSubmitting,
     )
+    LinkButton(
+        text = words("login.back"),
+        onClick = { onIntent(LoginIntent.BackToPassword) },
+        enabled = !state.isSubmitting,
+    )
+}
+
+@Composable
+private fun SetupStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
+    val words = LocalWords.current
+    val setup = state.setup
+    if (setup != null) {
+        TwoFactorSetupStep(
+            setup = setup,
+            code = state.code,
+            codeError = state.codeError,
+            isSubmitting = state.isSubmitting,
+            onCodeChange = { onIntent(LoginIntent.CodeChanged(it)) },
+            onConfirm = { onIntent(LoginIntent.Submit) },
+        )
+    } else if (state.isSubmitting) {
+        Text(words("two_factor.loading"))
+    } else {
+        PrimaryButtonFullWidth(text = words("common.try_again"), onClick = { onIntent(LoginIntent.Submit) })
+    }
     LinkButton(
         text = words("login.back"),
         onClick = { onIntent(LoginIntent.BackToPassword) },

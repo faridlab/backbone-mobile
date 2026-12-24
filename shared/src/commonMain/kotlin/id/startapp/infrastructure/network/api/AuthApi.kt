@@ -4,6 +4,7 @@ import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
@@ -12,6 +13,38 @@ import id.startapp.domain.types.Result
 interface SecondFactorApi {
 
     suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
+
+    /** Starts the enrolment a sign-in is held for. */
+    suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup>
+
+    /** Confirms that enrolment with the first code, which also completes the sign-in. */
+    suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn>
+}
+
+/** @property backupCodes answered this once */
+class EnrolledSignIn(val token: AuthToken, val backupCodes: List<String>)
+
+/** Changing and recovering a password. */
+interface PasswordApi {
+
+    /**
+     * @param refreshToken Says who asks. That session stays; the account's others end
+     */
+    suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
+
+    suspend fun requestPasswordReset(email: String): Result<Unit>
+
+    suspend fun resetPassword(
+        email: String,
+        token: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit>
 }
 
 /**
@@ -23,7 +56,7 @@ interface SecondFactorApi {
  *
  * @see AuthApiClient for the Ktor-based production implementation
  */
-interface AuthApi : SecondFactorApi {
+interface AuthApi : SecondFactorApi, PasswordApi {
 
     suspend fun login(email: String, password: String): Result<LoginResult>
 
@@ -44,14 +77,6 @@ interface AuthApi : SecondFactorApi {
 
     suspend fun getCurrentUser(): Result<User>
 
-    suspend fun logout(refreshToken: String): Result<Unit>
-
-    suspend fun requestPasswordReset(email: String): Result<Unit>
-
-    suspend fun resetPassword(
-        email: String,
-        token: String,
-        newPassword: String,
-        confirmPassword: String
-    ): Result<Unit>
+    /** @param everywhere ends every sign-in of the account, not only the one [refreshToken] belongs to */
+    suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit>
 }

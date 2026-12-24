@@ -1,5 +1,7 @@
 package id.startapp.infrastructure.repository
 
+import id.startapp.infrastructure.network.api.EnrolledSignIn
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
@@ -111,6 +113,16 @@ class AuthRepositoryImplTest {
         assertNull(tokenStorage.storedToken)
     }
 
+    @Test
+    fun `enrolment during sign-in stores the session and hands on the backup codes`() = runTest {
+        val (repo, _, tokenStorage) = createRepo()
+
+        val result = repo.confirmTwoFactorEnrolment("m", "123456")
+
+        assertEquals(listOf("a1", "b2"), result.getOrThrow())
+        assertEquals("mfa-access", tokenStorage.storedToken?.accessToken)
+    }
+
     // ========================
     // logout
     // ========================
@@ -134,6 +146,54 @@ class AuthRepositoryImplTest {
         repo.logout()
 
         assertEquals("refresh-456", api.loggedOutRefreshToken)
+        assertEquals(false, api.loggedOutEverywhere)
+    }
+
+    @Test
+    fun `ending all sessions refreshes first so that the server knows the token it is given`() = runTest {
+        // The server answers success to a token it no longer knows and ends nothing then.
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo, api, _) = createRepo(tokenStorage = tokenStorage)
+
+        assertIs<Result.Success<Unit>>(repo.endAllSessions())
+
+        assertEquals("refreshed-refresh", api.loggedOutRefreshToken)
+        assertEquals(true, api.loggedOutEverywhere)
+        assertNull(tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `ending all sessions keeps this one when the server does not confirm`() = runTest {
+        val api = FakeAuthApiClientForRepo().apply {
+            logoutResult = Result.Error(NetworkError.ConnectivityError())
+        }
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        var cleared = 0
+        val (repo) = createRepo(
+            apiClient = api,
+            tokenStorage = tokenStorage,
+            clearLocalUserData = {
+                cleared++
+                Result.Success(Unit)
+            },
+        )
+
+        assertIs<Result.Error>(repo.endAllSessions())
+
+        assertNotNull(tokenStorage.storedToken)
+        assertEquals(0, cleared)
+    }
+
+    @Test
+    fun `ending all sessions sends no request when the session cannot be refreshed`() = runTest {
+        val api = FakeAuthApiClientForRepo(refreshResult = Result.Error(NetworkError.ConnectivityError()))
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo) = createRepo(apiClient = api, tokenStorage = tokenStorage)
+
+        assertIs<Result.Error>(repo.endAllSessions())
+
+        assertNull(api.loggedOutRefreshToken)
+        assertNotNull(tokenStorage.storedToken)
     }
 
     @Test
@@ -191,6 +251,31 @@ class AuthRepositoryImplTest {
 
         assertIs<Result.Error>(repo.logout())
         assertNull(tokenStorage.storedToken)
+    }
+
+    // ========================
+    // changePassword
+    // ========================
+
+    @Test
+    fun `changing the password names this session and keeps its tokens`() = runTest {
+        val tokenStorage = FakeTokenStorage().apply { storedToken = testToken }
+        val (repo, api, _) = createRepo(tokenStorage = tokenStorage)
+
+        assertIs<Result.Success<Unit>>(repo.changePassword("old", "newSecret1", "newSecret1"))
+
+        assertEquals("refresh-456", api.changedPasswordWith)
+        assertEquals(testToken, tokenStorage.storedToken)
+    }
+
+    @Test
+    fun `changing the password without a stored session sends nothing`() = runTest {
+        val (repo, api, _) = createRepo()
+
+        val result = assertIs<Result.Error>(repo.changePassword("old", "newSecret1", "newSecret1"))
+
+        assertIs<NetworkError.Unauthorized>(result.error)
+        assertNull(api.changedPasswordWith)
     }
 
     // ========================
@@ -408,12 +493,20 @@ class FakeAuthApiClientForRepo(
 ) : AuthApi {
     var getCurrentUserCallCount = 0
     var loggedOutRefreshToken: String? = null
+    var loggedOutEverywhere: Boolean? = null
+    var logoutResult: Result<Unit> = Result.Success(Unit)
 
     override suspend fun login(email: String, password: String): Result<LoginResult> = loginResult
 
     var mfaResult: Result<AuthToken> = Result.Success(AuthToken("mfa-access", "mfa-refresh", 3600))
 
     override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> = mfaResult
+
+    override suspend fun startTwoFactorEnrolment(mfaToken: String): Result<TwoFactorSetup> =
+        Result.Success(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"))
+
+    override suspend fun confirmTwoFactorEnrolment(mfaToken: String, code: String): Result<EnrolledSignIn> =
+        mfaResult.map { EnrolledSignIn(it, listOf("a1", "b2")) }
 
     override suspend fun register(email: String, password: String, confirmPassword: String): Result<RegisterResult> = registerResult
 
@@ -428,9 +521,22 @@ class FakeAuthApiClientForRepo(
         return getCurrentUserResult
     }
 
-    override suspend fun logout(refreshToken: String): Result<Unit> {
+    override suspend fun logout(refreshToken: String, everywhere: Boolean): Result<Unit> {
         if (logoutThrows) throw RuntimeException("Network error")
         loggedOutRefreshToken = refreshToken
+        loggedOutEverywhere = everywhere
+        return logoutResult
+    }
+
+    var changedPasswordWith: String? = null
+
+    override suspend fun changePassword(
+        refreshToken: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> {
+        changedPasswordWith = refreshToken
         return Result.Success(Unit)
     }
 

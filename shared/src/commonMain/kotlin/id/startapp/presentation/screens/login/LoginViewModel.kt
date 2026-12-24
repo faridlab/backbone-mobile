@@ -1,13 +1,17 @@
 package id.startapp.presentation.screens.login
 
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
+import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.SecondFactor
+import id.startapp.domain.auth.entity.TwoFactorSetup
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.parseApiErrorBody
+import id.startapp.presentation.screens.auth.codeProblem
 import id.startapp.presentation.screens.auth.formMessage
+import id.startapp.presentation.screens.auth.typedCode
 import id.startapp.presentation.util.sentence
 import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
@@ -18,7 +22,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-enum class LoginStep { Password, Code }
+enum class LoginStep { Password, Code, SetUpTwoFactor, BackupCodes }
 
 data class LoginState(
     val step: LoginStep = LoginStep.Password,
@@ -26,6 +30,10 @@ data class LoginState(
     val password: String = "",
     val code: String = "",
     val useBackupCode: Boolean = false,
+    /** What to add to an authenticator app; null while it is being asked for. */
+    val setup: TwoFactorSetup? = null,
+    /** Shown once, after the setup and before signing in. */
+    val backupCodes: List<String> = emptyList(),
     /** Field errors are keys of the words table or the server's own message. */
     val emailError: String? = null,
     val passwordError: String? = null,
@@ -37,7 +45,7 @@ data class LoginState(
     val isSubmitting: Boolean = false,
     val isSignedIn: Boolean = false,
 ) : UiState {
-    // The default would print the password and the code.
+    // The default would print the password, the codes and the setup secret.
     override fun toString(): String = "LoginState(step=$step, isSubmitting=$isSubmitting)"
 }
 
@@ -52,13 +60,14 @@ sealed interface LoginIntent : UiIntent {
     /** Switches between an authenticator code and a backup code. */
     data object ToggleBackupCode : LoginIntent
 
-    /** Leaves the code step for the password step. */
+    /** Leaves a later step for the password step. */
     data object BackToPassword : LoginIntent
+
+    /** The backup codes were saved. */
+    data object FinishSetup : LoginIntent
 }
 
 sealed interface LoginEffect : UiEffect
-
-private const val ENROLMENT_REQUIRED_CODE = "MFA_ENROLMENT_REQUIRED"
 
 /** What the server answers to a wrong email or password. */
 private const val SERVER_WRONG_CREDENTIALS = "Invalid email or password"
@@ -69,6 +78,7 @@ private const val SERVER_WRONG_CREDENTIALS = "Invalid email or password"
 class LoginViewModel(
     private val login: LoginUseCase,
     private val completeMfaLogin: CompleteMfaLoginUseCase,
+    private val enrol: EnrolAtSignInUseCase,
     initialMessage: String? = null,
     private val context: CoroutineContext = Dispatchers.Main.immediate,
 ) : BaseViewModel<LoginState, LoginIntent, LoginEffect>() {
@@ -97,11 +107,16 @@ class LoginViewModel(
             is LoginIntent.EmailChanged -> setState { copy(email = intent.value, emailError = null) }
             is LoginIntent.PasswordChanged ->
                 setState { copy(password = intent.value, passwordError = null) }
-            is LoginIntent.CodeChanged -> setState { copy(code = intent.value, codeError = null) }
+            is LoginIntent.CodeChanged -> setState {
+                val typed = intent.value
+                val code = if (step == LoginStep.SetUpTwoFactor) typedCode(typed, isBackupCode = false) else typed
+                copy(code = code, codeError = null)
+            }
             LoginIntent.ToggleBackupCode ->
                 setState { copy(useBackupCode = !useBackupCode, code = "", codeError = null) }
             LoginIntent.BackToPassword -> backToPassword(message = null)
             LoginIntent.Submit -> submit()
+            LoginIntent.FinishSetup -> signedIn()
         }
     }
 
@@ -111,7 +126,11 @@ class LoginViewModel(
             copy(isSubmitting = true, emailError = null, passwordError = null, codeError = null, message = null, notice = null)
         }
         viewModelScope.launch(context) {
-            if (token == null) submitPassword() else submitCode(token)
+            when {
+                token == null -> submitPassword()
+                currentState.step == LoginStep.Code -> submitCode(token)
+                else -> submitSetup(token)
+            }
         }
     }
 
@@ -122,6 +141,11 @@ class LoginViewModel(
                 is LoginResult.TwoFactorRequired -> {
                     mfaToken = answer.mfaToken
                     setState { copy(step = LoginStep.Code, password = "", isSubmitting = false) }
+                }
+                is LoginResult.TwoFactorSetupRequired -> {
+                    mfaToken = answer.mfaToken
+                    setState { copy(step = LoginStep.SetUpTwoFactor, password = "") }
+                    submitSetup(answer.mfaToken)
                 }
             }
             is Result.Error -> showPasswordError(result.error)
@@ -141,9 +165,36 @@ class LoginViewModel(
         }
     }
 
+    /** Asks for the secret while there is none, then sends the code that confirms it. */
+    private suspend fun submitSetup(token: String) {
+        if (currentState.setup == null) {
+            when (val result = enrol.start(token)) {
+                is Result.Success -> setState { copy(setup = result.data, isSubmitting = false) }
+                is Result.Error -> showCodeError(result.error)
+            }
+            return
+        }
+        val code = currentState.code
+        val problem = codeProblem(code, isBackupCode = false)
+        if (problem != null) {
+            setState { copy(codeError = problem, isSubmitting = false) }
+            return
+        }
+        when (val result = enrol.confirm(token, code)) {
+            is Result.Success -> {
+                mfaToken = null
+                val codes = result.data
+                setState { LoginState(step = LoginStep.BackupCodes, email = email, backupCodes = codes) }
+            }
+            is Result.Error -> showCodeError(result.error)
+        }
+    }
+
     private fun signedIn() {
         mfaToken = null
-        setState { copy(password = "", code = "", isSubmitting = false, isSignedIn = true) }
+        setState {
+            copy(password = "", code = "", backupCodes = emptyList(), isSubmitting = false, isSignedIn = true)
+        }
     }
 
     private fun backToPassword(message: Phrase?) {
@@ -170,7 +221,6 @@ class LoginViewModel(
                     val reason = parseApiErrorBody(error.errorBody)?.sentence
                     copy(message = Phrase(reason ?: "login.wrong_credentials"))
                 }
-            is NetworkError.Forbidden -> setState { copy(message = refusal(error)) }
             else -> setState { copy(message = error.formMessage()) }
         }
     }
@@ -178,8 +228,15 @@ class LoginViewModel(
     private fun showCodeError(error: NetworkError) {
         setState { copy(isSubmitting = false) }
         when (error) {
-            is NetworkError.ValidationError ->
-                setState { copy(codeError = error.errors.values.joinToString("\n")) }
+            is NetworkError.ValidationError -> setState {
+                // The setup checks its code here first, so a refusal is the server's, in English only.
+                val reason = if (step == LoginStep.SetUpTwoFactor) {
+                    "two_factor.code_refused"
+                } else {
+                    error.errors.values.joinToString("\n")
+                }
+                copy(codeError = reason)
+            }
             // The challenge is used up or too old, or the account changed: start over.
             is NetworkError.Unauthorized -> {
                 val reason = parseApiErrorBody(error.errorBody)?.sentence
@@ -189,11 +246,5 @@ class LoginViewModel(
             }
             else -> setState { copy(message = error.formMessage()) }
         }
-    }
-
-    private fun refusal(error: NetworkError.Forbidden): Phrase {
-        val body = parseApiErrorBody(error.errorBody)
-        if (body?.code == ENROLMENT_REQUIRED_CODE) return Phrase("login.enrolment_required")
-        return error.formMessage()
     }
 }

@@ -1,5 +1,8 @@
 package id.startapp.presentation.screens.login
 
+import kotlin.test.assertFalse
+import id.startapp.domain.auth.entity.TwoFactorSetup
+import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.FakeAuthRepository
 import id.startapp.application.usecases.auth.LoginUseCase
@@ -24,6 +27,7 @@ class LoginViewModelTest {
     private fun viewModel(message: String? = null) = LoginViewModel(
         login = LoginUseCase(repository),
         completeMfaLogin = CompleteMfaLoginUseCase(repository),
+        enrol = EnrolAtSignInUseCase(repository),
         initialMessage = message,
         context = Dispatchers.Unconfined,
     )
@@ -109,14 +113,100 @@ class LoginViewModelTest {
         assertEquals("Too many attempts. Please try again later.", vm.english { message })
     }
 
-    @Test
-    fun `required enrolment is sent to the web`() {
-        val vm = failing(
-            NetworkError.Forbidden("""{"error":"x","code":"MFA_ENROLMENT_REQUIRED","mfa_token":"m"}""")
-        )
+    private fun atSetup(): LoginViewModel {
+        repository.loginResult = Result.Success(LoginResult.TwoFactorSetupRequired("m", 600))
+        return viewModel().apply { signIn() }
+    }
 
-        assertTrue(vm.english { message }.contains("on the web"))
+    @Test
+    fun `required enrolment is set up before signing in`() {
+        val vm = atSetup()
+
+        assertEquals(LoginStep.SetUpTwoFactor, vm.currentState.step)
+        assertEquals("SECRETKEY", vm.currentState.setup?.secret)
+        assertEquals("", vm.currentState.password)
+
+        vm.send("123456")
+
+        assertEquals(listOf("enrol m", "enrol-confirm m 123456"), repository.formCalls)
+        assertEquals(LoginStep.BackupCodes, vm.currentState.step)
+        assertEquals(listOf("backup-1", "backup-2"), vm.currentState.backupCodes)
+        assertNull(vm.currentState.setup)
+        // Not before the codes are saved: signing in leaves this screen.
+        assertFalse(vm.currentState.isSignedIn)
+
+        vm.onIntent(LoginIntent.FinishSetup)
+
+        assertTrue(vm.currentState.isSignedIn)
+        assertTrue(vm.currentState.backupCodes.isEmpty())
+    }
+
+    @Test
+    fun `an enrolment code that cannot be right is not sent`() {
+        val vm = atSetup()
+
+        vm.send("12")
+
+        assertEquals("error.code_six_digits", vm.currentState.codeError)
+        assertEquals(listOf("enrol m"), repository.formCalls)
+    }
+
+    @Test
+    fun `a refused enrolment code is said on the field`() {
+        val vm = atSetup()
+        repository.confirmEnrolmentResult =
+            Result.Error(NetworkError.ValidationError(mapOf("general" to "the code is not valid")))
+
+        vm.send("123456")
+
+        assertEquals(LoginStep.SetUpTwoFactor, vm.currentState.step)
+        assertEquals("two_factor.code_refused", vm.currentState.codeError)
+    }
+
+    @Test
+    fun `an enrolment that took too long starts over at the password`() {
+        val vm = atSetup()
+        repository.confirmEnrolmentResult = Result.Error(NetworkError.Unauthorized())
+
+        vm.send("123456")
+
         assertEquals(LoginStep.Password, vm.currentState.step)
+        assertEquals(Phrase("login.step_expired"), vm.currentState.message)
+        assertNull(vm.currentState.setup)
+    }
+
+    @Test
+    fun `an enrolment that could not be started can be tried again`() {
+        repository.startEnrolmentResult = Result.Error(NetworkError.ConnectivityError())
+        val vm = atSetup()
+        assertEquals(LoginStep.SetUpTwoFactor, vm.currentState.step)
+        assertNull(vm.currentState.setup)
+
+        repository.startEnrolmentResult = Result.Success(TwoFactorSetup("SECRETKEY", "otpauth://totp/x"))
+        vm.onIntent(LoginIntent.Submit)
+
+        assertEquals("SECRETKEY", vm.currentState.setup?.secret)
+        assertNull(vm.currentState.message)
+    }
+
+    @Test
+    fun `leaving the setup drops the secret`() {
+        val vm = atSetup()
+
+        vm.onIntent(LoginIntent.BackToPassword)
+
+        assertEquals(LoginStep.Password, vm.currentState.step)
+        assertNull(vm.currentState.setup)
+    }
+
+    @Test
+    fun `the state prints neither the secret nor the backup codes`() {
+        val vm = atSetup()
+        assertFalse("SECRETKEY" in vm.currentState.toString())
+
+        vm.send("123456")
+
+        assertFalse("backup-1" in vm.currentState.toString())
     }
 
     @Test

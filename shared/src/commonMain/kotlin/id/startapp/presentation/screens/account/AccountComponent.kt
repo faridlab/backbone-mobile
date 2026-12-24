@@ -34,6 +34,9 @@ class AccountDependencies(
     val words: Words,
     val appearance: Appearance,
     val syncViewModel: () -> SyncViewModel,
+    val changePasswordViewModel: () -> ChangePasswordViewModel,
+    /** Null when the product does not say where the service has two-factor sign-in. */
+    val twoFactorViewModel: (() -> TwoFactorViewModel)?,
     val version: String,
 )
 
@@ -56,6 +59,12 @@ class AccountComponent(
         @Serializable
         data object Overview : Config
 
+        @Serializable
+        data object ChangePassword : Config
+
+        @Serializable
+        data object TwoFactor : Config
+
         /** A settings item of the product's, by its id. */
         @Serializable
         data class Section(val id: String) : Config
@@ -64,10 +73,14 @@ class AccountComponent(
     sealed interface Child {
         data object Overview : Child
         class Section(val content: ScreenContent) : Child
+        class ChangePassword(val viewModel: ChangePasswordViewModel) : Child
+        class TwoFactor(val viewModel: TwoFactorViewModel) : Child
 
         /** A restored screen that an update of the app removed; closed at once. */
         data object Removed : Child
     }
+
+    val offersTwoFactor = dependencies.twoFactorViewModel != null
 
     val sync: SyncViewModel = instanceKeeper.getOrCreate(SYNC_KEY) { dependencies.syncViewModel() }
 
@@ -89,12 +102,21 @@ class AccountComponent(
             // A restored screen that the user may no longer see, or that an update removed.
             val shown = stack.active.configuration
             val offered = state.settings.flatMap { it.items }
-            if (shown is Config.Section && offered.none { it.id == shown.id }) close()
+            val isGone = shown is Config.Section && offered.none { it.id == shown.id }
+            if (isGone || (shown == Config.TwoFactor && !offersTwoFactor)) close()
         }
     }
 
     fun open(itemId: String) {
         navigation.pushNew(Config.Section(itemId))
+    }
+
+    fun openChangePassword() {
+        navigation.pushNew(Config.ChangePassword)
+    }
+
+    fun openTwoFactor() {
+        if (offersTwoFactor) navigation.pushNew(Config.TwoFactor)
     }
 
     fun close() {
@@ -113,7 +135,16 @@ class AccountComponent(
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Overview -> Child.Overview
+        Config.ChangePassword -> Child.ChangePassword(
+            childContext.instanceKeeper.getOrCreate { dependencies.changePasswordViewModel() },
+        )
+        Config.TwoFactor -> twoFactor(childContext)
         is Config.Section -> section(config.id, childContext)
+    }
+
+    private fun twoFactor(childContext: ComponentContext): Child {
+        val create = dependencies.twoFactorViewModel ?: return Child.Removed
+        return Child.TwoFactor(childContext.instanceKeeper.getOrCreate { create() })
     }
 
     private fun section(id: String, childContext: ComponentContext): Child {
