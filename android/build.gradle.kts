@@ -4,8 +4,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.plugin.compose)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.ksp)
-    // alias(libs.plugins.google.services) — re-enable when you add your own google-services.json
 }
 
 kotlin {
@@ -21,7 +19,7 @@ java {
 
 android {
     namespace = "id.startapp"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "id.startapp"
@@ -88,23 +86,11 @@ android {
         implementation(project(":shared"))
 
         // Compose
-        implementation(libs.compose.ui)
-        implementation(libs.compose.ui.tooling.preview)
         implementation(libs.compose.material3)
-        implementation(libs.compose.activity)
-        debugImplementation(libs.compose.ui.tooling)
+        implementation(libs.androidx.activity.compose)
 
         // AndroidX
         implementation(libs.androidx.core.ktx)
-        implementation(libs.androidx.lifecycle.runtime)
-        implementation(libs.androidx.appcompat)
-
-        // Security - EncryptedSharedPreferences for secure token storage
-        implementation("androidx.security:security-crypto:1.1.0-alpha06")
-
-        // Firebase — re-enable when you add your own google-services.json
-        // implementation(platform(libs.firebase.bom))
-        // implementation(libs.firebase.messaging)
 
         // Koin
         implementation(libs.koin.android)

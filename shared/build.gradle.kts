@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.jetbrains.compose.ExperimentalComposeLibrary
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.api.plugins.JavaPluginExtension
@@ -12,7 +10,7 @@ plugins {
     alias(libs.plugins.compose)
     alias(libs.plugins.sqldelight)
     // 10B — static analysis for generated code quality gates
-    id("io.gitlab.arturbosch.detekt") version "1.23.7"
+    alias(libs.plugins.detekt)
 }
 
 kotlin {
@@ -24,7 +22,6 @@ kotlin {
         compilerOptions {
             freeCompilerArgs.addAll(
                 "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-                "-opt-in=androidx.compose.material.ExperimentalMaterialApi",
             )
         }
     }
@@ -41,16 +38,14 @@ kotlin {
                         "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
                         "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
                         "-opt-in=kotlinx.coroutines.FlowPreview",
-                        "-opt-in=arkivanov.decompose.ExperimentalDecomposeApi",
-                        "-opt-in=app.cash.sqldelight.ExperimentalCoroutinesExtensionsApi",
                     )
                 }
             }
         }
     }
 
-    // iOS targets
-    iosX64()
+    // iOS targets. The simulator on Intel Macs (iosX64) is left out because Compose
+    // Multiplatform stopped publishing for it after 1.10.
     iosArm64()
     iosSimulatorArm64()
 
@@ -70,12 +65,11 @@ kotlin {
                 implementation(libs.ktor.client.logging)
 
                 // Compose
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.materialIconsExtended)
-                @OptIn(ExperimentalComposeLibrary::class)
-                implementation(compose.components.resources)
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.material.icons.extended)
+                implementation(libs.compose.components.resources)
 
                 // Decompose
                 implementation(libs.decompose)
@@ -86,10 +80,6 @@ kotlin {
 
                 // SQLDelight (common extensions)
                 implementation(libs.sqldelightCoroutinesExtensions)
-                implementation(libs.sqldelightPrimitiveAdapters)
-
-                // AndroidX (common)
-                implementation(libs.androidx.datastore.preferences)
             }
         }
 
@@ -97,10 +87,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlinx.coroutines.test)
-                implementation(libs.kotest.assertions)
-                implementation(libs.turbine)
                 implementation(libs.ktor.client.mock)
-                // Note: mockk is JVM-only, use it in androidUnitTest only
             }
         }
 
@@ -110,27 +97,17 @@ kotlin {
                 // Ktor Android
                 implementation(libs.ktor.client.android)
 
-                // Compose Android
-                implementation(libs.compose.activity)
-                implementation(libs.compose.ui)
-                implementation(libs.compose.ui.tooling.preview)
-                implementation(libs.compose.foundation)
-                implementation(libs.compose.material3)
-                implementation(libs.compose.material.icons.extended)
-                implementation(libs.compose.lifecycle.runtime)
-                implementation(libs.compose.lifecycle.viewmodel)
+                // Activity result launchers used from composables
+                implementation(libs.androidx.activity.compose)
 
                 // Koin Android
                 implementation(libs.koin.android)
-                implementation(libs.koin.androidx.compose)
 
                 // SQLDelight Android driver
                 implementation(libs.sqldelightAndroidDriver)
 
                 // AndroidX
                 implementation(libs.androidx.core.ktx)
-                implementation(libs.androidx.appcompat)
-                implementation(libs.androidx.lifecycle.runtime)
 
                 // Security (EncryptedSharedPreferences)
                 implementation(libs.androidx.security.crypto)
@@ -150,19 +127,16 @@ kotlin {
         val androidUnitTest by getting {
             dependencies {
                 implementation(libs.kotlin.test)
-                implementation(libs.kotest.assertions)
                 implementation(libs.mockk) // JVM-only
                 implementation(libs.sqldelightJvmDriver) // in-memory database for the sync tests
             }
         }
 
-        val iosX64Main by getting
         val iosArm64Main by getting
         val iosSimulatorArm64Main by getting
 
         val iosMain by creating {
             dependsOn(commonMain)
-            iosX64Main.dependsOn(this)
             iosArm64Main.dependsOn(this)
             iosSimulatorArm64Main.dependsOn(this)
 
@@ -175,13 +149,11 @@ kotlin {
             }
         }
 
-        val iosX64Test by getting
         val iosArm64Test by getting
         val iosSimulatorArm64Test by getting
 
         val iosTest by creating {
             dependsOn(commonTest)
-            iosX64Test.dependsOn(this)
             iosArm64Test.dependsOn(this)
             iosSimulatorArm64Test.dependsOn(this)
         }
@@ -191,7 +163,7 @@ kotlin {
 // Android configuration
 android {
     namespace = "id.startapp.shared"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
