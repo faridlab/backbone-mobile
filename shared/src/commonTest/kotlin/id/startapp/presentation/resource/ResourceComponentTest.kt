@@ -193,6 +193,26 @@ class ResourceComponentTest {
     }
 
     @Test
+    fun `a create sent again after the process was killed keeps its key`() = runTest {
+        val repository = NoteRepository().apply { error = NetworkError.ConnectivityError() }
+        val (host, component) = open(repository)
+        component.openCreate()
+        advanceUntilIdle()
+        component.form.onIntent(CrudFormIntent.Change("title", "typed"))
+        component.form.onIntent(CrudFormIntent.Submit)
+        advanceUntilIdle()
+
+        val saved = host.savedState()
+        host.lifecycle.destroy()
+        val (_, rebuilt) = open(repository, Host(saved = saved))
+        rebuilt.form.onIntent(CrudFormIntent.Submit)
+        advanceUntilIdle()
+
+        assertEquals(2, repository.createKeys.size)
+        assertEquals(repository.createKeys[0], repository.createKeys[1])
+    }
+
+    @Test
     fun `restored input is asked about even while its record cannot be loaded`() = runTest {
         val repository = NoteRepository(count = 1)
         val (host, component) = open(repository)

@@ -60,7 +60,7 @@ abstract class BaseCrudService<E, DTO, FormData>(
         }
     }
 
-    suspend fun create(formData: FormData): Result<DTO> {
+    suspend fun create(formData: FormData, idempotencyKey: String? = null): Result<DTO> {
         logger.d { "create: validating" }
         val validation = validator.validate(formData)
         if (!validation.isValid) {
@@ -72,7 +72,7 @@ abstract class BaseCrudService<E, DTO, FormData>(
             is Result.Success -> mapped.data
             is Result.Error -> return mapped
         }
-        return useCases.create(entity).map { mapper.toDto(it) }
+        return useCases.create(entity, idempotencyKey).map { mapper.toDto(it) }
             .also { result ->
                 when (result) {
                     is Result.Success -> logger.i { "create: success" }

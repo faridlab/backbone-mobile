@@ -1,11 +1,17 @@
 package id.startapp.infrastructure.repository
 
+import id.startapp.core.api.BaseCrudApiClient
 import id.startapp.core.usecase.CrudRepository
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.database.dao.CacheDao
 import id.startapp.infrastructure.database.dao.CacheEntry
 import id.startapp.infrastructure.pagination.PaginatedApiResponse
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.statement.HttpResponse
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -63,7 +69,8 @@ class OfflineFirstRepositoryCrudTest {
     }
 
     private inner class WritableRepository : ReadOnlyRepository() {
-        override suspend fun createInApi(entity: Item) = respond("create", entity.copy(id = "9"))
+        override suspend fun createInApi(entity: Item, idempotencyKey: String?) =
+            respond("create", entity.copy(id = "9"))
         override suspend fun updateInApi(id: String, entity: Item) = respond("update", entity)
         override suspend fun fetchFilteredListFromApi(
             page: Int,
@@ -85,6 +92,27 @@ class OfflineFirstRepositoryCrudTest {
         assertEquals(Result.Success(Item("9", "new")), repository.create(Item("", "new")))
         repository.list()
         assertEquals(listOf("list", "create", "list"), calls)
+    }
+
+    private class ItemApi(http: HttpClient) : BaseCrudApiClient<Item>(http, "http://localhost") {
+        override val basePath = "$baseUrl/items"
+        override suspend fun deserializeOne(response: HttpResponse) = Item("9", "new")
+        override suspend fun deserializeList(response: HttpResponse) = error("not used")
+    }
+
+    @Test
+    fun `a create through an api client carries the key it was given`() = runTest {
+        val keys = mutableListOf<String?>()
+        val engine = MockEngine { request ->
+            keys += request.headers["Idempotency-Key"]
+            respond("")
+        }
+        val api = ItemApi(HttpClient(engine) { install(HttpTimeout) })
+
+        val created = api.toRepository("items", cacheDao, mockk()).create(Item("", "new"), "key-1")
+
+        assertEquals(Result.Success(Item("9", "new")), created)
+        assertEquals(listOf<String?>("key-1"), keys)
     }
 
     @Test

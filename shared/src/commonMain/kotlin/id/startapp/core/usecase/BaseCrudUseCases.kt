@@ -13,7 +13,12 @@ interface CrudRepository<E> {
         sortDesc: Boolean,
         filters: Map<String, String>,
     ): Result<PaginatedApiResponse<E>>
-    suspend fun create(entity: E): Result<E>
+
+    /**
+     * Sending the same create again with the same [idempotencyKey] lets a server that supports the
+     * key answer with the first result instead of making a second record.
+     */
+    suspend fun create(entity: E, idempotencyKey: String? = null): Result<E>
     suspend fun update(id: String, entity: E): Result<E>
     suspend fun delete(id: String): Result<Unit>
 
@@ -66,7 +71,8 @@ class GetAllUseCase<E>(private val repository: CrudRepository<E>) {
 }
 
 class CreateUseCase<E>(private val repository: CrudRepository<E>) {
-    suspend operator fun invoke(entity: E): Result<E> = repository.create(entity)
+    suspend operator fun invoke(entity: E, idempotencyKey: String? = null): Result<E> =
+        repository.create(entity, idempotencyKey)
 }
 
 class UpdateUseCase<E>(private val repository: CrudRepository<E>) {

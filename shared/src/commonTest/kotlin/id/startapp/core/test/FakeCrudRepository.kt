@@ -98,7 +98,7 @@ class FakeCrudRepository<E>(
         )
     }
 
-    override suspend fun create(entity: E): Result<E> {
+    override suspend fun create(entity: E, idempotencyKey: String?): Result<E> {
         createCallCount++
         lastCreatedEntity = entity
         if (shouldFail) return Result.Error(errorOverride)

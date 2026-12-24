@@ -27,7 +27,11 @@ class TodoCrudRepository(private val todos: TodoRepository) : CrudRepository<Tod
         todos.getTodos().map { all -> pageOf(all.filter { it.title.contains(text, ignoreCase = true) }, page, limit) }
     }
 
-    override suspend fun create(entity: Todo): Result<Todo> = withContext(Dispatchers.Default) {
+    /** Needs no key: a create on the device cannot succeed without its answer arriving. */
+    override suspend fun create(
+        entity: Todo,
+        idempotencyKey: String?,
+    ): Result<Todo> = withContext(Dispatchers.Default) {
         todos.createTodo(entity.copy(id = "todo_${Clock.System.now().toEpochMilliseconds()}_${(0..999).random()}"))
     }
 

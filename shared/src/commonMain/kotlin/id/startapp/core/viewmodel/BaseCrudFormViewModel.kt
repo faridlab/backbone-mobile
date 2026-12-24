@@ -11,6 +11,8 @@ import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /** What a form edits: its [fields], a [blank] value for a new record and the value [of] a saved one. */
 class ResourceForm<E, F>(
@@ -53,16 +55,26 @@ sealed class CrudFormEffect : UiEffect
  *
  * [restored] is what [changes] returned before the process was killed. It is laid over the record as
  * it is now, so that fields the user did not touch keep their current value.
+ * [createKey] is likewise the one it had then.
  */
 open class BaseCrudFormViewModel<E, F>(
     private val service: BaseCrudService<E, *, F>,
     private val form: ResourceForm<E, F>,
     val id: String?,
     private var restored: Map<String, String> = emptyMap(),
+    createKey: String? = null,
     context: CoroutineContext = EmptyCoroutineContext,
 ) : BaseViewModel<CrudFormState, CrudFormIntent, CrudFormEffect>(context) {
 
     private var base: F? = null
+
+    /**
+     * Sent with a create, and the same again when that create is retried: after a timeout nobody
+     * knows whether the first one arrived. Changed input is another record, so it gets a new key;
+     * under the old one the server would answer with the record it made from the old input.
+     */
+    var createKey: String = createKey ?: newCreateKey()
+        private set
 
     val fields: List<FormField<F>> get() = form.fields
 
@@ -107,6 +119,7 @@ open class BaseCrudFormViewModel<E, F>(
 
     private fun change(key: String, value: String) {
         if (!currentState.canEdit) return
+        if (value != currentState.values[key]) createKey = newCreateKey()
         setState {
             copy(values = values + (key to value), fieldErrors = fieldErrors - key, error = null)
         }
@@ -123,7 +136,7 @@ open class BaseCrudFormViewModel<E, F>(
         // Set before the request starts, so that a second tap finds it.
         setState { copy(isSaving = true, fieldErrors = emptyMap(), error = null) }
         launch {
-            val result = if (id == null) service.create(value) else service.update(id, value)
+            val result = if (id == null) service.create(value, createKey) else service.update(id, value)
             when (result) {
                 is Result.Success -> setState { copy(isSaving = false, isSaved = true) }
                 is Result.Error -> fail(result.error)
@@ -173,3 +186,6 @@ open class BaseCrudFormViewModel<E, F>(
         val UNNAMED_ERROR_KEYS = setOf("general", "message")
     }
 }
+
+@OptIn(ExperimentalUuidApi::class)
+private fun newCreateKey() = Uuid.random().toString()

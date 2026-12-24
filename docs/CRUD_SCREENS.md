@@ -72,6 +72,14 @@ koin.get<ResourceRegistry>().registerBuckets(koin.get(), koin.get(), koin.get())
   `permission` defaults to the resource's `name`. These checks only hide buttons: the server
   decides what a user may do.
 
+## Saving again after a timeout
+
+After a timeout nobody knows whether the server stored the record. A create therefore carries an
+`Idempotency-Key`, and saving the same input again sends the same key, also after the process was
+killed. **This prevents a duplicate only if the backend honours the key.** A backend without
+support ignores it and stores a second record. Changing the input first makes it a new create with
+a new key, so then both records can exist.
+
 ## Show the screens
 
 Home lists every registered resource the user may read and opens its screens, so there is nothing
@@ -92,3 +100,6 @@ being killed.
 A repository that implements `CrudRepository` directly and caches must also override
 `findFreshById` and `findAllFresh`: pull to refresh and the edit form use them to get past the
 cache. `OfflineFirstRepository` and `toRepository` already do.
+
+Pass the `idempotencyKey` that `create` receives on to the API client. A subclass of
+`OfflineFirstRepository` gets it in `createInApi`.

@@ -29,7 +29,7 @@ class BaseCrudFormViewModelTest {
         noteForm,
         id,
         restored,
-        StandardTestDispatcher(testScheduler),
+        context = StandardTestDispatcher(testScheduler),
     ).also { advanceUntilIdle() }
 
     private fun BaseCrudFormViewModel<*, *>.type(key: String, value: String) =
@@ -123,6 +123,33 @@ class BaseCrudFormViewModelTest {
         submit(viewModel)
 
         assertTrue(viewModel.currentState.isSaved)
+    }
+
+    @Test
+    fun `saving again after a timeout sends the same key`() = runTest {
+        val repository = NoteRepository().apply { error = NetworkError.ConnectivityError() }
+        val viewModel = form(repository)
+        viewModel.type("title", "x")
+        submit(viewModel)
+        submit(viewModel)
+
+        assertNotNull(repository.createKeys[0])
+        assertEquals(repository.createKeys[0], repository.createKeys[1])
+    }
+
+    @Test
+    fun `changed input and another form are new creates with their own key`() = runTest {
+        val repository = NoteRepository().apply { error = NetworkError.ConnectivityError() }
+        val viewModel = form(repository)
+        viewModel.type("title", "x")
+        submit(viewModel)
+        viewModel.type("title", "y")
+        submit(viewModel)
+        val other = form(repository)
+        other.type("title", "y")
+        submit(other)
+
+        assertEquals(3, repository.createKeys.filterNotNull().toSet().size)
     }
 
     @Test
