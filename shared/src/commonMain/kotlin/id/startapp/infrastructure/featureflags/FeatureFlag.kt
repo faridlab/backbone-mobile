@@ -26,25 +26,10 @@ enum class FeatureFlag(
         defaultValue = false,
         description = "Enable periodic background data synchronization"
     ),
-    NEW_ORDER_FLOW(
-        key = "ff_new_order_flow",
-        defaultValue = false,
-        description = "Enable redesigned order creation flow"
-    ),
-    DELIVERY_TRACKING(
-        key = "ff_delivery_tracking",
-        defaultValue = false,
-        description = "Enable real-time delivery tracking on map"
-    ),
     ANALYTICS_V2(
         key = "ff_analytics_v2",
         defaultValue = false,
         description = "Enable v2 analytics with enhanced event tracking"
-    ),
-    INVENTORY_ALERTS(
-        key = "ff_inventory_alerts",
-        defaultValue = true,
-        description = "Enable low-stock inventory alerts for owners"
     ),
     PERFORMANCE_MONITORING(
         key = "ff_performance_monitoring",

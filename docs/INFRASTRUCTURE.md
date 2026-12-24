@@ -134,7 +134,7 @@ All three are called from `MobileApplication.onCreate` / `initKoinIOS`. Leaving 
 
 ```kotlin
 val flags: FeatureFlagManager = koinInject()
-if (flags.isEnabled(FeatureFlag.NEW_CHECKOUT)) { … }
+if (flags.isEnabled(FeatureFlag.OFFLINE_MODE)) { … }
 ```
 
 Define flags in [`FeatureFlag.kt`](../shared/src/commonMain/kotlin/id/startapp/infrastructure/featureflags/FeatureFlag.kt).
