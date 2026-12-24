@@ -225,3 +225,17 @@ window. On a wider one it is a dialog, or with `AdaptiveSheetStyle.Side` a sheet
 It has a close button, content that scrolls (so no lazy list inside) and an optional row of actions
 that stays at the bottom. It is open for as long as it is composed. Keep what the person typed
 outside it: a change of form drops what the content only remembers.
+
+### Remote pictures
+
+`RemoteImage(url, contentDescription, modifier, contentScale)` loads a picture over http or https
+with Coil, decodes it at about the size it is drawn and caches it in memory and on disk. Give it a
+size or an aspect ratio; it has none of its own.
+
+- **No session.** Pictures are fetched by a client of their own that has no access token, because
+  an address can point anywhere. A private picture needs an address that carries its own
+  permission, such as a signed one.
+- **Signing out deletes every cached picture**, with the offline data, also when another user signs
+  in. An expired session keeps them, as it keeps the offline data.
+- **Cached by address.** The server's cache headers are ignored, so a changed picture needs a new
+  address.

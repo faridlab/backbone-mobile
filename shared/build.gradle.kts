@@ -76,6 +76,10 @@ kotlin {
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
 
+                // Remote images
+                implementation(libs.coil.compose)
+                implementation(libs.coil.network.ktor3)
+
                 // Decompose
                 implementation(libs.decompose)
                 implementation(libs.decompose.compose)

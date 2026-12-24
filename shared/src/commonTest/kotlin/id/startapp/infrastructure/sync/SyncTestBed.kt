@@ -31,7 +31,8 @@ class SyncTestBed {
     val outbox = OutboxManager(outboxDao, createOnlineConnectivityMonitor(), storage, eventBus, stateHolder)
     val history = SyncHistoryDao()
     val engine = SyncEngine(outbox, conflictDao, history, registry, storage, stateHolder, eventBus)
-    val localUserData = LocalUserData(engine, registry, storage, stateHolder)
+    var clearImages: () -> Unit = {}
+    val localUserData = LocalUserData(engine, registry, storage, stateHolder) { clearImages() }
 
     fun close() = DatabaseManager.close()
 

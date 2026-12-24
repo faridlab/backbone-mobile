@@ -47,6 +47,10 @@ androidx-espresso = "3.7.0"
 # Test doubles for Android unit tests. MockK runs only on the JVM.
 mockk = "1.14.13"
 
+# Remote images. 3.7 needs compileSdk 37.1, Compose Multiplatform 1.13 and Kotlin 2.5; raise it
+# together with those.
+coil = "3.6.3"
+
 # Static analysis
 detekt = "1.23.8"
 
@@ -75,6 +79,10 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-material-icons" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
+
+# Coil, without its global image loader: the app builds its own
+coil-compose = { module = "io.coil-kt.coil3:coil-compose-core", version.ref = "coil" }
+coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 
 # Decompose
 decompose = { module = "com.arkivanov.decompose:decompose", version.ref = "decompose" }

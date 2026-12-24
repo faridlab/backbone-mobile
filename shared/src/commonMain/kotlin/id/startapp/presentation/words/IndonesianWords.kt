@@ -55,6 +55,7 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "common.collapse" to "Tutup",
     "common.expand" to "Buka",
     "common.hide_password" to "Sembunyikan kata sandi",
+    "common.image_unavailable" to "Gambar tidak tersedia",
     "common.no" to "Tidak",
     "common.ok" to "OK",
     "common.retry" to "Coba lagi",

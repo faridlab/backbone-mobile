@@ -32,6 +32,7 @@ import id.startapp.infrastructure.featureflags.FeatureFlagManager
 import id.startapp.infrastructure.featureflags.NoOpRemoteConfigProvider
 import id.startapp.infrastructure.featureflags.RemoteConfigProvider
 import id.startapp.infrastructure.media.MediaCacheManager
+import id.startapp.infrastructure.media.RemoteImageCache
 import id.startapp.infrastructure.network.BuildConfig
 import id.startapp.infrastructure.network.DefaultTokenRefreshProvider
 import id.startapp.infrastructure.network.HttpClientFactory
@@ -98,7 +99,15 @@ val databaseModule = module {
     single { OutboxManager(outboxDao = get(), connectivityMonitor = get(), keyValueStorage = get(), appEventBus = get(), syncStateHolder = get()) }
     single { SyncEntityRegistry() }
     single { SyncEngine(outboxManager = get(), conflictDao = get(), syncHistoryDao = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get(), appEventBus = get()) }
-    single { LocalUserData(syncEngine = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
+    single {
+        LocalUserData(
+            syncEngine = get(),
+            entityRegistry = get(),
+            keyValueStorage = get(),
+            syncStateHolder = get(),
+            clearImages = RemoteImageCache::clear,
+        )
+    }
     single { SyncWorker(cacheDao = get(), syncEngine = get()) }
     single { VersionTracker(cacheDao = get()) }
     single { BiometricAuthManager() }
