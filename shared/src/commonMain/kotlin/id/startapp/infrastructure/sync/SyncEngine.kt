@@ -239,7 +239,9 @@ class SyncEngine(
                     }
                     when (result.error) {
                         // The rest of the queue would fail the same way.
-                        is NetworkError.ConnectivityError -> break
+                        is NetworkError.ConnectivityError,
+                        is NetworkError.Unauthorized,
+                        is NetworkError.TooManyRequests -> break
                         is NetworkError.ServerError,
                         is NetworkError.TimeoutError -> waitingForRetry += record
                         else -> Unit
@@ -283,9 +285,11 @@ class SyncEngine(
     private fun handlePushError(entry: OutboxEntry, payload: String, error: NetworkError, idMapper: LocalIdMapper) {
         when (error) {
             is NetworkError.ConflictError -> recordConflict(entry, payload, error, idMapper)
-            is NetworkError.ConnectivityError -> {
-                // No network: leave as pending, will retry next cycle. Being offline says
-                // nothing about the entry, so it must not use up its retries.
+            is NetworkError.ConnectivityError,
+            is NetworkError.Unauthorized,
+            is NetworkError.TooManyRequests -> {
+                // No network, no session or a rate limit: leave as pending, will retry next cycle.
+                // None of them says anything about the entry, so it must not use up its retries.
                 outboxManager.returnSyncingToPending()
             }
             is NetworkError.ServerError,
@@ -302,10 +306,6 @@ class SyncEngine(
             is NetworkError.NotFound -> {
                 // Non-retryable: mark as failed immediately
                 outboxManager.markFailed(entry.id, error.message ?: "Non-retryable error")
-            }
-            is NetworkError.Unauthorized -> {
-                // Auth issue: mark failed, user needs to re-login
-                outboxManager.markFailed(entry.id, "Unauthorized — please re-login")
             }
             else -> {
                 // Unknown errors: mark failed (don't retry blindly)
