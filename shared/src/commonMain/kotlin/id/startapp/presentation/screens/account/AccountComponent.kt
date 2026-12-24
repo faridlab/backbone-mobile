@@ -11,6 +11,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.lifecycle.doOnStart
 import id.startapp.domain.auth.entity.User
+import id.startapp.presentation.navigation.popOnBack
 import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.appearance.ThemeMode
 import id.startapp.presentation.screens.home.ScreenContent
@@ -91,11 +92,11 @@ class AccountComponent(
         source = navigation,
         serializer = Config.serializer(),
         initialConfiguration = Config.Overview,
-        handleBackButton = true,
         childFactory = ::child,
     )
 
     init {
+        backHandler.popOnBack(stack, ::close)
         lifecycle.doOnStart { sync.onIntent(SyncIntent.Refresh) }
         scope.launch {
             val state = main.state.first { !it.isLoading }

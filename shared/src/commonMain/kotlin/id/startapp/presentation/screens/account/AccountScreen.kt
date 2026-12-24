@@ -37,9 +37,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import id.startapp.domain.auth.entity.User
 import id.startapp.presentation.appearance.ThemeMode
+import id.startapp.presentation.navigation.backGestureAnimation
 import id.startapp.presentation.shell.AboutLink
 import id.startapp.presentation.ui.components.button.TertiaryButton
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
@@ -54,8 +54,10 @@ private val CONTENT_MAX_WIDTH = 420.dp
 /** @param isOnline whether a sync can reach the server now */
 @Composable
 fun AccountScreen(component: AccountComponent, isOnline: Boolean) {
-    val stack by component.stack.subscribeAsState()
-    Children(stack = stack) { created ->
+    Children(
+        stack = component.stack,
+        animation = backGestureAnimation(component.backHandler, component::close),
+    ) { created ->
         when (val child = created.instance) {
             AccountComponent.Child.Overview -> Overview(component, isOnline)
             is AccountComponent.Child.Section -> child.content.Content()
