@@ -8,6 +8,7 @@ import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.instancekeeper.InstanceKeeperDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.resume
+import com.arkivanov.essenty.lifecycle.stop
 import com.arkivanov.essenty.statekeeper.SerializableContainer
 import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import id.startapp.application.usecases.auth.FakeAuthRepository
@@ -25,6 +26,9 @@ import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.ScreenContent
 import id.startapp.presentation.screens.home.ScreenOpener
+import id.startapp.presentation.screens.inbox.FakeNotificationInbox
+import id.startapp.presentation.screens.inbox.InboxViewModel
+import id.startapp.presentation.screens.inbox.notifications
 import id.startapp.presentation.screens.main.MainComponent.Child
 import id.startapp.presentation.screens.main.MainComponent.Config
 import id.startapp.presentation.shell.AppTab
@@ -32,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +63,11 @@ class MainComponentTest {
     private val problems = mutableListOf<String?>()
 
     /** What a platform keeps for a component, so that a test can rebuild it the way a platform does. */
-    private inner class Host(saved: SerializableContainer? = null, hasNotes: Boolean = true) {
+    private inner class Host(
+        saved: SerializableContainer? = null,
+        hasNotes: Boolean = true,
+        inbox: FakeNotificationInbox? = null,
+    ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
         val back = BackDispatcher()
@@ -83,6 +92,7 @@ class MainComponentTest {
                     accountViewModel = {
                         AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
                     },
+                    inboxViewModel = inbox?.let { { InboxViewModel(it, Dispatchers.Unconfined) } },
                 ),
                 isOnline = flowOf(true),
                 onSignedOut = { problems += it },
@@ -207,6 +217,57 @@ class MainComponentTest {
         before.main.select(NOTES)
 
         val after = Host(before.savedState(), hasNotes = false)
+
+        assertEquals(Config.Home, after.shown)
+    }
+
+    @Test
+    fun `without the inbox there is no inbox tab`() {
+        grant(listOf("*"))
+
+        assertNull(Host().main.inbox)
+    }
+
+    @Test
+    fun `the badge is read at start and on each return to the app`() {
+        grant(listOf("*"))
+        val server = FakeNotificationInbox(notifications(2))
+        val host = Host(inbox = server)
+        assertEquals(listOf("count"), server.calls)
+        assertEquals(2L, host.main.inbox?.currentState?.unreadCount)
+
+        host.lifecycle.stop()
+        server.rows = notifications(5)
+        host.lifecycle.resume()
+
+        assertEquals(listOf("count", "count"), server.calls)
+        assertEquals(5L, host.main.inbox?.currentState?.unreadCount)
+    }
+
+    @Test
+    fun `selecting the inbox reads the list and so does returning to it`() {
+        grant(listOf("*"))
+        val server = FakeNotificationInbox(notifications(2))
+        val host = Host(inbox = server)
+        server.calls.clear()
+
+        host.main.select(Config.Inbox)
+        assertIs<Child.Inbox>(host.child)
+        assertTrue("list 1" in server.calls)
+
+        server.calls.clear()
+        host.lifecycle.stop()
+        host.lifecycle.resume()
+        assertTrue("list 1" in server.calls)
+    }
+
+    @Test
+    fun `a restored inbox that an update switched off gives way to Home`() {
+        grant(listOf("*"))
+        val before = Host(inbox = FakeNotificationInbox())
+        before.main.select(Config.Inbox)
+
+        val after = Host(before.savedState())
 
         assertEquals(Config.Home, after.shown)
     }

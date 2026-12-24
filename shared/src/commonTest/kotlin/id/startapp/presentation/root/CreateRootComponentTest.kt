@@ -8,6 +8,7 @@ import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
 import id.startapp.application.usecases.auth.RegisterUseCase
+import id.startapp.domain.notification.NotificationInbox
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.di.appModules
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
@@ -108,6 +109,11 @@ class CreateRootComponentTest {
 
         assertEquals("Sample", root.brand.name)
         lifecycle.destroy()
+    }
+
+    @Test
+    fun `the inbox a product switches on can be built`() {
+        assertNotNull(KoinPlatform.getKoin().get<NotificationInbox>())
     }
 
     @Test

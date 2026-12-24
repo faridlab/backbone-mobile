@@ -11,6 +11,7 @@ import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.auth.authDependencies
 import id.startapp.presentation.screens.home.HomeResources
+import id.startapp.presentation.screens.inbox.InboxViewModel
 import id.startapp.presentation.screens.main.MainDependencies
 import id.startapp.presentation.screens.main.MainViewModel
 import id.startapp.presentation.screens.onboarding.Onboarding
@@ -53,6 +54,11 @@ private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
         home = resources,
         tabs = shell.tabs,
         viewModel = { MainViewModel(resources.entries, shell.tabs, koin.get()) },
+        inboxViewModel = if (shell.inbox) {
+            { InboxViewModel(koin.get()) }
+        } else {
+            null
+        },
         accountViewModel = {
             AccountViewModel(
                 logout = koin.get(),

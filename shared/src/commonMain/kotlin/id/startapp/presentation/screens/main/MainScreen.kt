@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -32,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -40,18 +44,32 @@ import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import id.startapp.presentation.screens.account.AccountScreen
 import id.startapp.presentation.screens.home.HomeScreen
+import id.startapp.presentation.screens.inbox.InboxScreen
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
 import id.startapp.presentation.words.LocalWords
 
 /** From this width the tabs are a rail at the side instead of a bar at the bottom. */
 private val RAIL_MIN_WIDTH = 600.dp
 
-private class TabItem(val config: MainComponent.Config, val label: String, val icon: ImageVector)
+private class TabItem(
+    val config: MainComponent.Config,
+    val label: String,
+    val icon: ImageVector,
+    val unread: Long = 0,
+)
 
-private fun tabItems(state: MainState): List<TabItem> =
-    listOf(TabItem(MainComponent.Config.Home, "home.title", Icons.Default.Home)) +
-        state.tabs.map { TabItem(MainComponent.Config.Product(it.id), it.label, it.icon) } +
-        TabItem(MainComponent.Config.Account, "account.title", Icons.Default.Person)
+/** Above this the badge says only that there are more. */
+private const val BADGE_MAX = 99
+
+/** @param unread the inbox's badge; null leaves the inbox out */
+private fun tabItems(state: MainState, unread: Long?): List<TabItem> = buildList {
+    add(TabItem(MainComponent.Config.Home, "home.title", Icons.Default.Home))
+    state.tabs.forEach { add(TabItem(MainComponent.Config.Product(it.id), it.label, it.icon)) }
+    if (unread != null) {
+        add(TabItem(MainComponent.Config.Inbox, "inbox.title", Icons.Default.Notifications, unread))
+    }
+    add(TabItem(MainComponent.Config.Account, "account.title", Icons.Default.Person))
+}
 
 /** The tabs stay on screen also over an opened record, which its tab keeps while another shows. */
 @Composable
@@ -65,7 +83,11 @@ fun MainScreen(component: MainComponent) {
         LoadingScreen()
         return
     }
-    val items = tabItems(state)
+    val unread = component.inbox?.let { inbox ->
+        val inboxState by inbox.state.collectAsState()
+        inboxState.unreadCount
+    }
+    val items = tabItems(state, unread)
     val selected = stack.active.configuration
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= RAIL_MIN_WIDTH) {
@@ -96,6 +118,7 @@ private fun Tab(component: MainComponent, isOnline: Boolean, modifier: Modifier)
                 when (val child = created.instance) {
                     is MainComponent.Child.Home -> HomeScreen(child.component)
                     is MainComponent.Child.Product -> child.content.Content()
+                    is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
                     is MainComponent.Child.Account -> AccountScreen(child.component)
                     MainComponent.Child.Removed -> Unit
                 }
@@ -120,7 +143,21 @@ private fun OfflineBanner() {
     )
 }
 
-// The label names each item for screen readers, so the icon carries no description of its own.
+// The label names each item for screen readers; the icon adds only what its badge counts.
+@Composable
+private fun TabIcon(item: TabItem) {
+    if (item.unread == 0L) {
+        Icon(item.icon, contentDescription = null)
+        return
+    }
+    val spoken = LocalWords.current("inbox.unread_count", count = item.unread)
+    val shown = if (item.unread > BADGE_MAX) "$BADGE_MAX+" else item.unread.toString()
+    // The spoken label has the number already.
+    BadgedBox(badge = { Badge(Modifier.clearAndSetSemantics {}) { Text(shown) } }) {
+        Icon(item.icon, contentDescription = spoken)
+    }
+}
+
 @Composable
 private fun BottomBar(items: List<TabItem>, selected: MainComponent.Config, onSelect: (MainComponent.Config) -> Unit) {
     val words = LocalWords.current
@@ -129,7 +166,7 @@ private fun BottomBar(items: List<TabItem>, selected: MainComponent.Config, onSe
             NavigationBarItem(
                 selected = item.config == selected,
                 onClick = { onSelect(item.config) },
-                icon = { Icon(item.icon, contentDescription = null) },
+                icon = { TabIcon(item) },
                 label = { Text(words(item.label)) },
             )
         }
@@ -144,7 +181,7 @@ private fun Rail(items: List<TabItem>, selected: MainComponent.Config, onSelect:
             NavigationRailItem(
                 selected = item.config == selected,
                 onClick = { onSelect(item.config) },
-                icon = { Icon(item.icon, contentDescription = null) },
+                icon = { TabIcon(item) },
                 label = { Text(words(item.label)) },
             )
         }

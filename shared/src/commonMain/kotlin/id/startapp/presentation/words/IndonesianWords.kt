@@ -70,6 +70,16 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "home.empty" to "Belum ada apa pun di sini untuk akun Anda.",
     "home.title" to "Beranda",
 
+    "inbox.empty" to "Belum ada notifikasi.",
+    "inbox.load_more" to "Muat lebih banyak",
+    "inbox.mark_all_read" to "Tandai semua dibaca",
+    "inbox.refresh" to "Muat ulang",
+    "inbox.title" to "Notifikasi",
+    "inbox.unavailable" to "Layanan ini tidak memiliki kotak notifikasi.",
+    "inbox.unread" to "Belum dibaca",
+    "inbox.unread_count.one" to "{count} notifikasi belum dibaca",
+    "inbox.unread_count.other" to "{count} notifikasi belum dibaca",
+
     "login.authenticator_code" to "Kode dari aplikasi autentikator",
     "login.back" to "Kembali ke halaman masuk",
     "login.backup_code" to "Kode cadangan",

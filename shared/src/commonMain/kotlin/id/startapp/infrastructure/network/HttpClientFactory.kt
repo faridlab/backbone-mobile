@@ -141,9 +141,13 @@ object HttpClientFactory {
                 LogLevel.NONE
             }
             // Device logs are readable by others (bug reports, shared consoles), so no credential may
-            // reach them. Auth requests are left out whole: their bodies are passwords and tokens.
+            // reach them. Auth requests are left out whole: their bodies are passwords and tokens. So
+            // are notification requests, whose answers are personal text.
             sanitizeHeader { header -> header == HttpHeaders.Authorization }
-            filter { request -> !ApiConfig.Auth.isAuthUrl(request.url.buildString()) }
+            filter { request ->
+                val url = request.url.buildString()
+                !ApiConfig.Auth.isAuthUrl(url) && "/notifications/" !in url
+            }
             // Custom logger that keeps the request line, headers, and JSON bodies
             // but replaces binary/multipart bodies (e.g. file/image uploads) with a
             // placeholder — so uploads still appear in the log (you can see the

@@ -5,11 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.presentation.screens.home.ScreenOpener
 
-/** Tabs on screen at most, the built-in ones included. */
-private const val MAX_TABS = 4
-
-/** Home and Account. */
-private const val BUILT_IN_TABS = 2
+/** How many tabs a product can add. With the inbox on, that makes the five a bottom bar holds. */
+private const val PRODUCT_TABS = 2
 
 /**
  * How an app looks and what it adds to the skeleton. The default shows the skeleton as it is; a
@@ -17,16 +14,18 @@ private const val BUILT_IN_TABS = 2
  *
  * @property tabs shown between Home and Account, in this order
  * @property onboarding intro pages shown once per device; none means no onboarding
+ * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  */
 class AppShell(
     val brand: Brand = Brand(),
     val tabs: List<AppTab> = emptyList(),
     val onboarding: List<OnboardingPage> = emptyList(),
+    val inbox: Boolean = false,
 ) {
     init {
-        val room = MAX_TABS - BUILT_IN_TABS
-        require(tabs.size <= room) {
-            "AppShell has ${tabs.size} tabs, but only $room fit beside Home and Account. " +
+        val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"
+        require(tabs.size <= PRODUCT_TABS) {
+            "AppShell has ${tabs.size} tabs, but only $PRODUCT_TABS fit beside $builtIn. " +
                 "Open the others from Home instead."
         }
         require(tabs.map { it.id }.toSet().size == tabs.size) {

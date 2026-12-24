@@ -33,8 +33,8 @@ page's button both record the pages as seen on this device and open sign-in.
 
 ## Tabs
 
-Home, then the product's tabs, then Account. At most four fit, so a product has room for two; a
-third stops the app at startup with a message. Home lists every registered resource the user may
+Home, then the product's tabs, then the inbox if it is on, then Account. A product has room for two
+tabs; a third stops the app at startup with a message. Home lists every registered resource the user may
 read, so anything else is reached from there.
 
 - Each tab keeps its screens, and an open record, while another shows and after the process is
@@ -54,7 +54,33 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs and the intro pages.
+`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages and the
+inbox switch.
+
+## Notification inbox
+
+Off unless the product switches it on with `AppShell(inbox = true)`. It adds a tab between the
+product's tabs and Account, with a badge for what is unread. It lists the signed-in person's in-app
+notifications newest first, marks one read when it is opened, and marks all read.
+
+- The routes are those of the identity module's inbox: `GET /notifications/me`,
+  `GET /notifications/me/unread-count`, `POST /notifications/me/read-all` and
+  `POST /notifications/:id/read`, under `/api/v1` by default. The service chooses where they are
+  mounted; for another place, replace the Koin definition from `productModule`:
+
+  ```kotlin
+  single<NotificationInbox> {
+      NotificationInboxApiClient(get(named("authenticated")), "${ApiConfig.baseUrl}/identity")
+  }
+  ```
+
+- The badge is read when the app starts, when it comes back to the front, when the inbox is selected
+  and after marking. There is no timer and no push.
+- A notification shows its title, message and time. Its link and action are not offered: the app has
+  no screen a server's address could open.
+- The text is personal. It is kept in memory only, and notification requests are left out of the
+  HTTP log. Any other request whose path contains `/notifications/` is left out too.
+- A service without these routes gets a message saying it has no inbox.
 
 This gives a registered resource called `bucket` a tab of its own:
 

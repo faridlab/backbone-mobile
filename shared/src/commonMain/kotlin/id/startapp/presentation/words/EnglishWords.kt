@@ -70,6 +70,16 @@ internal val englishWords: Map<String, String> = mapOf(
     "home.empty" to "There is nothing here for your account yet.",
     "home.title" to "Home",
 
+    "inbox.empty" to "No notifications yet.",
+    "inbox.load_more" to "Load more",
+    "inbox.mark_all_read" to "Mark all read",
+    "inbox.refresh" to "Refresh",
+    "inbox.title" to "Inbox",
+    "inbox.unavailable" to "This service has no notification inbox.",
+    "inbox.unread" to "Unread",
+    "inbox.unread_count.one" to "{count} unread notification",
+    "inbox.unread_count.other" to "{count} unread notifications",
+
     "login.authenticator_code" to "Code from your authenticator app",
     "login.back" to "Back to sign in",
     "login.backup_code" to "Backup code",
