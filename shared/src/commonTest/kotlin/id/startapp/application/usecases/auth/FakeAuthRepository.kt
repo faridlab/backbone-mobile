@@ -3,6 +3,7 @@ package id.startapp.application.usecases.auth
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.auth.repository.AuthRepository
@@ -51,6 +52,16 @@ class FakeAuthRepository : AuthRepository {
     var verifyEmailCallCount = 0
     var lastLoginEmail: String? = null
     var lastRegisterEmail: String? = null
+
+    var mfaResult: Result<AuthToken> = Result.Success(
+        AuthToken(accessToken = "mfa-access", refreshToken = "mfa-refresh", expiresIn = 3600)
+    )
+    val mfaAttempts = mutableListOf<Pair<String, SecondFactor>>()
+
+    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
+        mfaAttempts += mfaToken to factor
+        return mfaResult
+    }
 
     override suspend fun login(email: String, password: String): Result<LoginResult> {
         loginCallCount++

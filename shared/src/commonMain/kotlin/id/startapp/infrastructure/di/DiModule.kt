@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.di
 
+import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
 import id.startapp.application.usecases.auth.GetCurrentUserUseCase
 import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.application.usecases.auth.LogoutUseCase
@@ -43,6 +44,7 @@ import id.startapp.infrastructure.sync.SyncEntityRegistry
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
+import id.startapp.presentation.screens.home.HomeResources
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
@@ -64,6 +66,7 @@ fun initKoin(config: KoinAppDeclaration = {}) {
             networkModule,
             repositoryModule,
             useCaseModule,
+            presentationModule,
         )
     }
 }
@@ -107,7 +110,7 @@ val networkModule = module {
     }
     single<TokenRefreshProvider> {
         DefaultTokenRefreshProvider(
-            refreshApiClient = get(named("refreshClient")),
+            refreshApiClient = get<AuthApiClient>(named("refreshClient")),
             tokenStorage = get(),
         )
     }
@@ -134,6 +137,7 @@ val repositoryModule = module {
             tokenRefreshProvider = get(),
             profileCache = get(),
             clearLocalUserData = { get<LocalUserData>().clear() },
+            ownerStorage = get(),
         )
     }
 
@@ -141,13 +145,20 @@ val repositoryModule = module {
 }
 
 val useCaseModule = module {
-    factoryOf(::LoginUseCase)
+    // Written out: factoryOf would also ask Koin for the rate limiter, which has a default.
+    factory { LoginUseCase(authRepository = get()) }
+    factoryOf(::CompleteMfaLoginUseCase)
     factoryOf(::LogoutUseCase)
     factoryOf(::RefreshTokenUseCase)
     factoryOf(::GetCurrentUserUseCase)
-    factoryOf(::RegisterUseCase)
+    factory { RegisterUseCase(authRepository = get()) }
     factoryOf(::VerifyEmailUseCase)
     factoryOf(::ResendVerificationUseCase)
     factoryOf(::RequestPasswordResetUseCase)
     factoryOf(::ResetPasswordUseCase)
+}
+
+val presentationModule = module {
+    // The resources Home offers and how one is opened. An app fills this in.
+    single { HomeResources() }
 }

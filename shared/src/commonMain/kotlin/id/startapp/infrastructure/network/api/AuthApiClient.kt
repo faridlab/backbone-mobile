@@ -3,6 +3,7 @@ package id.startapp.infrastructure.network.api
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.UserRole
 import id.startapp.domain.auth.entity.VerifyEmailResult
@@ -40,6 +41,28 @@ class AuthApiClient(
                 setBody(LoginRequestDto(email = email, password = password))
             }
             response.body<LoginResponse>().toLoginResult()
+        }
+    }
+
+    /**
+     * Send the second factor. The answer carries tokens exactly as login does.
+     *
+     * @param mfaToken The token the password step answered with
+     * @param factor An authenticator code or a backup code
+     */
+    override suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken> {
+        return apiCall {
+            val response = httpClient.post(ApiConfig.Auth.LOGIN_MFA) {
+                contentType(ContentType.Application.Json)
+                setBody(
+                    MfaLoginRequestDto(
+                        mfaToken = mfaToken,
+                        code = (factor as? SecondFactor.AuthenticatorCode)?.value,
+                        backupCode = (factor as? SecondFactor.BackupCode)?.value
+                    )
+                )
+            }
+            response.body<LoginResponse>().toAuthToken()
         }
     }
 
@@ -226,6 +249,16 @@ private data class LoginRequestDto(
 )
 
 @Serializable
+private data class MfaLoginRequestDto(
+    @SerialName("mfa_token")
+    val mfaToken: String,
+    // Exactly one of the two is sent: the client leaves out nulls.
+    val code: String? = null,
+    @SerialName("backup_code")
+    val backupCode: String? = null
+)
+
+@Serializable
 private data class RefreshTokenRequestDto(
     @SerialName("refresh_token")
     val refreshToken: String
@@ -325,7 +358,9 @@ private data class UserResponse(
     @SerialName("is_active")
     val isActive: Boolean = true,
     @SerialName("email_verified")
-    val emailVerified: Boolean = false
+    val emailVerified: Boolean = false,
+    /** Left out by services that send no list, which is not the same as an empty one. */
+    val permissions: List<String>? = null
 ) {
     fun toDomain(): User {
         return User(
@@ -341,7 +376,8 @@ private data class UserResponse(
                 else -> UserRole.USER
             },
             isActive = isActive,
-            emailVerified = emailVerified
+            emailVerified = emailVerified,
+            permissions = permissions
         )
     }
 }

@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property emailVerified Whether the email has been verified
  * @property createdAt Timestamp when the account was created
  * @property updatedAt Timestamp when the account was last updated
+ * @property permissions Granted `resource:action` strings; null when the service sent no list
  */
 @Serializable
 data class User(
@@ -28,7 +29,8 @@ data class User(
     val isActive: Boolean = true,
     val emailVerified: Boolean = false,
     val createdAt: Instant? = null,
-    val updatedAt: Instant? = null
+    val updatedAt: Instant? = null,
+    val permissions: List<String>? = null
 ) {
 
     /**

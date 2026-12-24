@@ -3,9 +3,16 @@ package id.startapp.infrastructure.network.api
 import id.startapp.domain.auth.entity.AuthToken
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.auth.entity.RegisterResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.Result
+
+/** The second step of a two-factor sign-in. */
+interface SecondFactorApi {
+
+    suspend fun completeMfaLogin(mfaToken: String, factor: SecondFactor): Result<AuthToken>
+}
 
 /**
  * Contract for authentication API operations.
@@ -16,7 +23,7 @@ import id.startapp.domain.types.Result
  *
  * @see AuthApiClient for the Ktor-based production implementation
  */
-interface AuthApi {
+interface AuthApi : SecondFactorApi {
 
     suspend fun login(email: String, password: String): Result<LoginResult>
 

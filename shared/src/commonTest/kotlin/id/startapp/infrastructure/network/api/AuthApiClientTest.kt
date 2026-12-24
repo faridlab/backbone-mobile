@@ -1,6 +1,7 @@
 package id.startapp.infrastructure.network.api
 
 import id.startapp.domain.auth.entity.LoginResult
+import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.HttpClientFactory
@@ -75,6 +76,20 @@ class AuthApiClientTest {
     @Test
     fun `login fails when the answer holds neither tokens nor a second step`() = runTest {
         assertIs<Result.Error>(clientAnswering("""{"expires_in":900}""").login("me@example.com", "secret"))
+    }
+
+    @Test
+    fun `the second step sends exactly one proof with the challenge`() = runTest {
+        val client = clientAnswering("""{"access_token":"a","refresh_token":"r","expires_in":900}""")
+
+        assertEquals("a", client.completeMfaLogin("m", SecondFactor.AuthenticatorCode("123456")).getOrThrow().accessToken)
+        assertEquals("m", sentJson().text("mfa_token"))
+        assertEquals("123456", sentJson().text("code"))
+        assertEquals(setOf("mfa_token", "code"), sentJson().keys)
+
+        client.completeMfaLogin("m", SecondFactor.BackupCode("abcd"))
+        assertEquals("abcd", sentJson().text("backup_code"))
+        assertEquals(setOf("mfa_token", "backup_code"), sentJson().keys)
     }
 
     @Test
