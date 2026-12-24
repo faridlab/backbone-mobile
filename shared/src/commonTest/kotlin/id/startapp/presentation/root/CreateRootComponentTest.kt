@@ -24,7 +24,6 @@ import id.startapp.presentation.shell.Brand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -66,7 +65,9 @@ class CreateRootComponentTest {
     fun tearDown() {
         stopKoin()
         DatabaseManager.close()
-        Dispatchers.resetMain()
+        // Kept rather than reset: a screen's background read may still finish, and finding no main
+        // dispatcher would fail whichever test runs next.
+        Dispatchers.setMain(Dispatchers.Unconfined)
     }
 
     @Test
