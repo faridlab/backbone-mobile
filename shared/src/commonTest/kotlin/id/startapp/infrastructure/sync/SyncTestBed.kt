@@ -1,6 +1,8 @@
 package id.startapp.infrastructure.sync
 
 import id.startapp.domain.types.Result
+import id.startapp.infrastructure.crypto.FakeCrypto
+import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.dao.CacheDao
 import id.startapp.infrastructure.database.dao.ConflictDao
@@ -17,9 +19,11 @@ class SyncTestBed {
     }
 
     val storage = FakeKeyValueStorage()
-    val outboxDao = OutboxDao()
-    val cacheDao = CacheDao()
-    val conflictDao = ConflictDao()
+    val crypto = FakeCrypto()
+    private val cipher = RecordCipher(crypto::encrypt, crypto::decrypt)
+    val outboxDao = OutboxDao(cipher)
+    val cacheDao = CacheDao(cipher)
+    val conflictDao = ConflictDao(cipher)
     val registry = SyncEntityRegistry()
     private val eventBus = AppEventBus()
     private val stateHolder = SyncStateHolder(createOnlineConnectivityMonitor(), outboxDao, conflictDao)

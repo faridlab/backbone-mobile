@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.database.dao
 
+import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.DatabaseManager
 import kotlinx.datetime.Clock
 
@@ -8,13 +9,14 @@ import kotlinx.datetime.Clock
  *
  * Manages the offline write queue (outbox pattern).
  * Entries represent local mutations that need to be synced to the server.
+ * Their payload is encrypted.
  */
-class OutboxDao {
+class OutboxDao(private val cipher: RecordCipher) {
 
     private val queries get() = DatabaseManager.getDatabase().syncOutboxQueriesQueries
 
     /**
-     * Add a new entry to the outbox queue.
+     * Add a new entry to the outbox queue. Throws, and queues nothing, when it cannot be encrypted.
      */
     fun addEntry(
         id: String,
@@ -32,7 +34,7 @@ class OutboxDao {
             entity_type = entityType,
             entity_id = entityId,
             operation = operation,
-            payload = payload,
+            payload = cipher.seal(payload),
             created_at = now,
             priority = priority.toLong(),
             device_id = deviceId,
@@ -45,7 +47,7 @@ class OutboxDao {
      * Entries for the same record always keep the order they were made in.
      */
     fun getPending(): List<OutboxEntry> {
-        return queries.selectPending().executeAsList().map { it.toOutboxEntry() }
+        return queries.selectPending().executeAsList().map { it.toOutboxEntry(cipher) }
     }
 
     /**
@@ -54,14 +56,14 @@ class OutboxDao {
     fun getPendingForEntity(entityType: String, entityId: String): List<OutboxEntry> {
         return queries.selectPendingForEntity(entityType, entityId)
             .executeAsList()
-            .map { it.toOutboxEntry() }
+            .map { it.toOutboxEntry(cipher) }
     }
 
     /**
      * Get entries by status.
      */
     fun getByStatus(status: String): List<OutboxEntry> {
-        return queries.selectByStatus(status).executeAsList().map { it.toOutboxEntry() }
+        return queries.selectByStatus(status).executeAsList().map { it.toOutboxEntry(cipher) }
     }
 
     /**
@@ -159,7 +161,8 @@ data class OutboxEntry(
     val entityType: String,
     val entityId: String,
     val operation: String,
-    val payload: String,
+    /** Null when it can no longer be decrypted. */
+    val payload: String?,
     val createdAt: Long,
     val retryCount: Long,
     val lastRetryAt: Long?,
@@ -173,12 +176,12 @@ data class OutboxEntry(
 /**
  * Extension to convert SQLDelight generated row to OutboxEntry.
  */
-private fun id.startapp.Sync_outbox.toOutboxEntry() = OutboxEntry(
+private fun id.startapp.Sync_outbox.toOutboxEntry(cipher: RecordCipher) = OutboxEntry(
     id = id,
     entityType = entity_type,
     entityId = entity_id,
     operation = operation,
-    payload = payload,
+    payload = cipher.open(payload),
     createdAt = created_at,
     retryCount = retry_count,
     lastRetryAt = last_retry_at,

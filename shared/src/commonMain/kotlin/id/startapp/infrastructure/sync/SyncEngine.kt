@@ -204,12 +204,22 @@ class SyncEngine(
                 continue
             }
 
+            val payload = entry.payload
+            if (payload == null) {
+                // The key may only be out of reach for now, so try again before giving up. Later
+                // changes to this record have to wait for this one.
+                outboxManager.incrementRetry(entry.id)
+                waitingForRetry += record
+                failed++
+                continue
+            }
+
             outboxManager.markSyncing(entry.id)
 
             // Resolve entity ID in case it was a local UUID that got mapped
             val resolvedEntityId = idMapper.resolve(entry.entityId)
 
-            when (val result = handler.pushOrError(entry, resolvedEntityId)) {
+            when (val result = handler.pushOrError(entry, resolvedEntityId, payload)) {
                 is Result.Success -> {
                     outboxManager.markSynced(entry.id)
                     pushed++
@@ -222,7 +232,7 @@ class SyncEngine(
                     }
                 }
                 is Result.Error -> {
-                    handlePushError(entry, result.error, idMapper)
+                    handlePushError(entry, payload, result.error, idMapper)
                     when (result.error) {
                         is NetworkError.ConflictError -> conflicts++
                         else -> failed++
@@ -246,8 +256,12 @@ class SyncEngine(
      * would end the cycle with the entry back at the head of the queue, and so block every
      * entry behind it on each sync.
      */
-    private suspend fun SyncEntityHandler.pushOrError(entry: OutboxEntry, entityId: String): Result<PushResult> {
-        val call = apiCall { push(entry.operation, entityId, entry.payload, idempotencyKey = entry.id) }
+    private suspend fun SyncEntityHandler.pushOrError(
+        entry: OutboxEntry,
+        entityId: String,
+        payload: String,
+    ): Result<PushResult> {
+        val call = apiCall { push(entry.operation, entityId, payload, idempotencyKey = entry.id) }
         val result = if (call is Result.Success) call.data else call as Result.Error
         if (result !is Result.Error) return result
 
@@ -266,28 +280,9 @@ class SyncEngine(
     /**
      * Handle a push error based on the error type.
      */
-    @OptIn(ExperimentalUuidApi::class)
-    private fun handlePushError(entry: OutboxEntry, error: NetworkError, idMapper: LocalIdMapper) {
+    private fun handlePushError(entry: OutboxEntry, payload: String, error: NetworkError, idMapper: LocalIdMapper) {
         when (error) {
-            is NetworkError.ConflictError -> {
-                // 409 Conflict: store in sync_conflicts table
-                try {
-                    conflictDao.addConflict(
-                        id = Uuid.random().toString(),
-                        entityType = entry.entityType,
-                        entityId = idMapper.resolve(entry.entityId),
-                        localData = entry.payload,
-                        serverData = error.errorBody ?: "{}",
-                        localVersion = entry.version,
-                        serverVersion = entry.version + 1,
-                    )
-                    outboxManager.markConflict(entry.id)
-                    appEventBus.tryEmit(AppEvent.ConflictDetected(entry.entityType, entry.entityId))
-                } catch (_: Exception) {
-                    // Conflict storage failed — mark as failed so user can retry
-                    outboxManager.markFailed(entry.id, "Conflict detected but failed to record for resolution")
-                }
-            }
+            is NetworkError.ConflictError -> recordConflict(entry, payload, error, idMapper)
             is NetworkError.ConnectivityError -> {
                 // No network: leave as pending, will retry next cycle. Being offline says
                 // nothing about the entry, so it must not use up its retries.
@@ -316,6 +311,32 @@ class SyncEngine(
                 // Unknown errors: mark failed (don't retry blindly)
                 outboxManager.markFailed(entry.id, error.message ?: "Unknown sync error")
             }
+        }
+    }
+
+    /** Keep both copies for the user to choose from. */
+    @OptIn(ExperimentalUuidApi::class)
+    private fun recordConflict(
+        entry: OutboxEntry,
+        payload: String,
+        error: NetworkError.ConflictError,
+        idMapper: LocalIdMapper,
+    ) {
+        try {
+            conflictDao.addConflict(
+                id = Uuid.random().toString(),
+                entityType = entry.entityType,
+                entityId = idMapper.resolve(entry.entityId),
+                localData = payload,
+                serverData = error.errorBody ?: "{}",
+                localVersion = entry.version,
+                serverVersion = entry.version + 1,
+            )
+            outboxManager.markConflict(entry.id)
+            appEventBus.tryEmit(AppEvent.ConflictDetected(entry.entityType, entry.entityId))
+        } catch (_: Exception) {
+            // Conflict storage failed — mark as failed so user can retry
+            outboxManager.markFailed(entry.id, "Conflict detected but failed to record for resolution")
         }
     }
 

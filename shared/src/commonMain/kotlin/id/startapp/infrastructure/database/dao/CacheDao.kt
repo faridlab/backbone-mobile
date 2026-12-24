@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.database.dao
 
+import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.DatabaseManager
 import kotlinx.datetime.Clock
 
@@ -7,9 +8,10 @@ import kotlinx.datetime.Clock
  * Data Access Object for the entity_cache table.
  *
  * Provides a generic JSON blob cache with TTL support
- * for offline-first data access.
+ * for offline-first data access. The JSON is encrypted; an entry that cannot be decrypted
+ * counts as a cache miss, because it can be fetched again.
  */
-class CacheDao {
+class CacheDao(private val cipher: RecordCipher) {
 
     private val queries get() = DatabaseManager.getDatabase().cacheQueriesQueries
 
@@ -18,7 +20,7 @@ class CacheDao {
      */
     fun getIfValid(key: String): String? {
         val now = Clock.System.now().toEpochMilliseconds()
-        return queries.selectIfValid(key, now).executeAsOneOrNull()
+        return queries.selectIfValid(key, now).executeAsOneOrNull()?.let(cipher::open)
     }
 
     /**
@@ -28,14 +30,14 @@ class CacheDao {
     fun getAny(key: String): CacheEntry? {
         val row = queries.selectAny(key).executeAsOneOrNull() ?: return null
         return CacheEntry(
-            jsonData = row.json_data,
+            jsonData = cipher.open(row.json_data) ?: return null,
             cachedAt = row.cached_at,
             expiresAt = row.expires_at
         )
     }
 
     /**
-     * Store or update a cache entry.
+     * Store or update a cache entry. Throws, and stores nothing, when it cannot be encrypted.
      *
      * @param key Unique cache key
      * @param jsonData Serialized JSON string
@@ -45,7 +47,7 @@ class CacheDao {
         val now = Clock.System.now().toEpochMilliseconds()
         queries.upsertCache(
             cache_key = key,
-            json_data = jsonData,
+            json_data = cipher.seal(jsonData),
             cached_at = now,
             expires_at = now + ttlMs
         )

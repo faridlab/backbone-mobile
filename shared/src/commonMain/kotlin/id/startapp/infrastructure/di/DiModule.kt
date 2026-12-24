@@ -16,8 +16,8 @@ import id.startapp.core.usecase.toUseCases
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.domain.demo.repository.TodoRepository
 import id.startapp.infrastructure.auth.BiometricAuthManager
-import id.startapp.infrastructure.crypto.CacheEncryptor
 import id.startapp.infrastructure.crypto.CryptoProvider
+import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.dao.CacheDao
 import id.startapp.infrastructure.database.dao.ConflictDao
 import id.startapp.infrastructure.database.dao.MediaCacheDao
@@ -78,9 +78,11 @@ val storageModule = module {
 
 val databaseModule = module {
     single { TodoDao() }
-    single { CacheDao() }
-    single { OutboxDao() }
-    single { ConflictDao() }
+    single { CryptoProvider() }
+    single { RecordCipher(get<CryptoProvider>()) }
+    single { CacheDao(cipher = get()) }
+    single { OutboxDao(cipher = get()) }
+    single { ConflictDao(cipher = get()) }
     single { SyncHistoryDao() }
     single { MediaCacheDao() }
     single { SyncStateHolder(connectivityMonitor = get(), outboxDao = get(), conflictDao = get()) }
@@ -90,8 +92,6 @@ val databaseModule = module {
     single { LocalUserData(syncEngine = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
     single { SyncWorker(cacheDao = get(), syncEngine = get()) }
     single { VersionTracker(cacheDao = get()) }
-    single { CryptoProvider() }
-    single { CacheEncryptor(cryptoProvider = get()) }
     single { BiometricAuthManager() }
     single { MediaCacheManager(mediaCacheDao = get(), keyValueStorage = get()) }
 }

@@ -110,7 +110,8 @@ actual class CryptoProvider internal constructor(
                             kCCOptionPKCS7Padding.convert(),
                             keyPinned.addressOf(0), kCCKeySizeAES256.convert(),
                             ivPinned.addressOf(0),
-                            dataPinned.addressOf(0), data.size.convert(),
+                            // An empty array has no first element to point to
+                            if (data.isEmpty()) null else dataPinned.addressOf(0), data.size.convert(),
                             outputPinned.addressOf(0), outputSize.convert(),
                             dataOutMoved.ptr,
                         )
