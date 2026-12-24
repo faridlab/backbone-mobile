@@ -8,66 +8,8 @@ import androidx.compose.runtime.remember
 /**
  * Common validation patterns and utilities for specialized text fields
  *
- * ## Internationalization (i18n) TODO
- *
- * The following hardcoded strings should be migrated to Compose Resources for proper i18n support:
- *
- * ### Validation Error Messages (in this file)
- * - "Email is required"
- * - "Invalid email format"
- * - "Password is required"
- * - "Password must be at least 6 characters"
- * - "Password must be stronger (8+ chars with mixed letters & numbers)"
- * - "Password must be stronger (10+ chars with all character types)"
- * - "Password is too weak"
- * - "Phone number is required"
- * - "Invalid phone number format"
- * - "Postal code must be 5 digits"
- * - "Amount is required"
- * - "Invalid amount"
- * - "Amount must be at least {min}"
- * - "Amount exceeds maximum"
- * - "This field is required"
- * - "Must be a valid number"
- * - "Must be at least {min}"
- * - "Must be at most {max}"
- * - "Name is required"
- * - "Name must be at least {minLength} characters"
- * - "Name contains invalid characters"
- * - "Invalid URL format"
- * - "Weight is required"
- * - "Invalid weight format"
- * - "Weight must be at least {min}kg"
- * - "Weight exceeds maximum of {max}kg"
- * - "Invalid weight"
- * - "Percentage is required"
- * - "Must be between 0 and 100"
- * - "Time is required"
- * - "Invalid time format (use HH:MM)"
- *
- * ### UI Strings (in individual TextField files)
- * - **NumberTextField.kt**: "Number", "Decrease", "Increase"
- * - **PriceTextField.kt**: "Price", "Rp"
- * - **PhoneTextField.kt**: "Phone Number", "WhatsApp", "Used for order notifications"
- * - **PostalCodeTextField.kt**: "Postal Code"
- * - **PasswordTextField.kt**: "Password", "Show password", "Hide password", "Confirm Password"
- * - **SearchTextField.kt**: "Search...", "Clear search"
- * - **EmailTextField.kt**: "Email"
- * - **NameTextField.kt**: "Name"
- * - **OTPTextField.kt**: "Enter verification code", "Resend code in {seconds}s", "Resend Code"
- * - **PINTextField.kt**: "Enter PIN", "PIN", "Show PIN", "Hide PIN"
- * - **NIKTextField.kt**: "NIK (KTP)", "Enter 16-digit NIK number", "Invalid NIK format"
- * - **NPWPTextField.kt**: "NPWP (Tax ID)", "Enter 15-digit NPWP number", "Invalid NPWP format"
- * - **PlateNumberTextField.kt**: "License Plate", "B 1234 ABC", "Invalid plate format", "Format: B 1234 ABC or AB 1234 XY"
- *
- * ### Content Descriptions (accessibility)
- * - Various icon content descriptions should use string resources
- *
- * ### Migration Path
- * 1. Create `composeResources/files/<locale>/textfield_strings.xml`
- * 2. Define all strings with proper keys
- * 3. Replace hardcoded strings with `stringResource(Res.string.xxx)`
- * 4. Test with different locales
+ * The messages and labels of the specialized text fields are still English only. To translate one,
+ * add it to the words table in `presentation/words/` and look it up with `LocalWords`.
  */
 
 /**
