@@ -24,6 +24,7 @@ import id.startapp.presentation.ui.components.feedback.ErrorScreen
 import id.startapp.presentation.ui.components.feedback.LoadingIndicator
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
 import id.startapp.presentation.util.sentence
+import id.startapp.presentation.words.LocalWords
 import kotlinx.coroutines.Dispatchers
 
 @Composable
@@ -32,9 +33,10 @@ internal fun <E : Any, F : Any> ResourceDetailScreen(
     viewModel: ResourceDetailViewModel<E>,
 ) {
     val state by viewModel.state.collectAsState(Dispatchers.Main.immediate)
+    val words = LocalWords.current
     Scaffold(
         topBar = {
-            BackboneTopBar(title = component.resource.title, showBackButton = true, onBackClick = component::back)
+            BackboneTopBar(title = words(component.resource.title), showBackButton = true, onBackClick = component::back)
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -43,7 +45,7 @@ internal fun <E : Any, F : Any> ResourceDetailScreen(
             when {
                 item != null -> Record(component, viewModel, state, item)
                 loadError != null -> ErrorScreen(
-                    message = loadError.sentence(),
+                    message = words(loadError.sentence()),
                     onRetry = { viewModel.onIntent(CrudDetailIntent.Load) },
                 )
                 else -> LoadingIndicator(Modifier.align(Alignment.Center))
@@ -52,9 +54,9 @@ internal fun <E : Any, F : Any> ResourceDetailScreen(
     }
     if (state.isConfirmingDelete) {
         ConfirmDialog(
-            title = "Delete this record?",
-            confirm = "Delete",
-            dismiss = "Cancel",
+            title = words("resource.delete_question"),
+            confirm = words("resource.delete"),
+            dismiss = words("common.cancel"),
             onConfirm = { viewModel.onIntent(CrudDetailIntent.ConfirmDelete) },
             onDismiss = { viewModel.onIntent(CrudDetailIntent.CancelDelete) },
         )
@@ -68,23 +70,25 @@ private fun <E : Any, F : Any> Record(
     state: CrudDetailState<E>,
     item: E,
 ) {
+    val words = LocalWords.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         component.resource.rows(item).forEach { row ->
-            ListItem(overlineContent = { Text(row.label) }, headlineContent = { Text(row.value) })
+            val value = if (row.isWord) words(row.value) else row.value
+            ListItem(overlineContent = { Text(words(row.label)) }, headlineContent = { Text(value) })
             HorizontalDivider()
         }
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            state.deleteError?.let { Text(it.sentence(), color = MaterialTheme.colorScheme.error) }
+            state.deleteError?.let { Text(words(it.sentence()), color = MaterialTheme.colorScheme.error) }
             if (component.canEdit) {
                 PrimaryButtonFullWidth(
-                    text = "Edit",
+                    text = words("resource.edit"),
                     onClick = { component.openEdit(viewModel.id) },
                     enabled = !state.isDeleting,
                 )
             }
             if (component.canDelete) {
                 TertiaryButton(
-                    text = if (state.isDeleting) "Deleting..." else "Delete",
+                    text = words(if (state.isDeleting) "resource.deleting" else "resource.delete"),
                     onClick = { viewModel.onIntent(CrudDetailIntent.AskDelete) },
                     enabled = !state.isDeleting,
                 )

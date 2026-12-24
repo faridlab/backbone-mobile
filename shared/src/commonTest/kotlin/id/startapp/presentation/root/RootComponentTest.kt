@@ -12,6 +12,7 @@ import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.application.usecases.auth.LogoutUseCase
 import id.startapp.infrastructure.events.AppEvent
 import id.startapp.infrastructure.events.AppEventBus
+import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.home.HomeIntent
 import id.startapp.presentation.screens.home.HomeResources
@@ -20,12 +21,13 @@ import id.startapp.presentation.screens.home.ResourceContent
 import id.startapp.presentation.screens.home.ResourceOpener
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
+import id.startapp.presentation.words.Phrase
+import id.startapp.presentation.words.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class RootComponentTest {
@@ -78,6 +80,7 @@ class RootComponentTest {
                 isOnline = online,
                 requestSync = { syncRequests++ },
             ),
+            words = Words(FakeKeyValueStorage()),
             context = Dispatchers.Unconfined,
         )
         lifecycle.resume()
@@ -145,7 +148,7 @@ class RootComponentTest {
         events.tryEmit(AppEvent.SessionExpired)
 
         val login = assertIs<RootComponent.Child.Login>(root.child)
-        assertNotNull(login.viewModel.currentState.message)
+        assertEquals(Phrase("session.expired"), login.viewModel.currentState.message)
     }
 
     @Test

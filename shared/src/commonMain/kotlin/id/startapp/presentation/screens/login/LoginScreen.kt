@@ -25,6 +25,7 @@ import id.startapp.presentation.ui.components.button.LinkButton
 import id.startapp.presentation.ui.components.button.PrimaryButtonFullWidth
 import id.startapp.presentation.ui.components.input.AppTextField
 import id.startapp.presentation.ui.components.input.PasswordField
+import id.startapp.presentation.words.LocalWords
 
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
@@ -43,11 +44,12 @@ fun LoginScreen(viewModel: LoginViewModel) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val title = if (state.step == LoginStep.Password) "Sign in" else "Two-factor sign-in"
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
+            val words = LocalWords.current
+            val title = if (state.step == LoginStep.Password) "login.title" else "login.two_factor_title"
+            Text(text = words(title), style = MaterialTheme.typography.headlineMedium)
             state.message?.let {
                 Text(
-                    text = it,
+                    text = words(it),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -62,19 +64,20 @@ fun LoginScreen(viewModel: LoginViewModel) {
 
 @Composable
 private fun PasswordStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
+    val words = LocalWords.current
     AppTextField(
         value = state.email,
         onValueChange = { onIntent(LoginIntent.EmailChanged(it)) },
-        externalLabel = "Email",
-        error = state.emailError,
+        externalLabel = words("login.email"),
+        error = state.emailError?.let { words(it) },
         enabled = !state.isSubmitting,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
     PasswordField(
         value = state.password,
         onValueChange = { onIntent(LoginIntent.PasswordChanged(it)) },
-        externalLabel = "Password",
-        error = state.passwordError,
+        externalLabel = words("login.password"),
+        error = state.passwordError?.let { words(it) },
         enabled = !state.isSubmitting,
     )
     SubmitButton(state, onIntent)
@@ -82,12 +85,13 @@ private fun PasswordStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
 
 @Composable
 private fun CodeStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
+    val words = LocalWords.current
     val backup = state.useBackupCode
     AppTextField(
         value = state.code,
         onValueChange = { onIntent(LoginIntent.CodeChanged(it)) },
-        externalLabel = if (backup) "Backup code" else "Code from your authenticator app",
-        error = state.codeError,
+        externalLabel = words(if (backup) "login.backup_code" else "login.authenticator_code"),
+        error = state.codeError?.let { words(it) },
         enabled = !state.isSubmitting,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (backup) KeyboardType.Ascii else KeyboardType.Number,
@@ -95,12 +99,12 @@ private fun CodeStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
     )
     SubmitButton(state, onIntent)
     LinkButton(
-        text = if (backup) "Use an authenticator code" else "Use a backup code",
+        text = words(if (backup) "login.use_authenticator" else "login.use_backup"),
         onClick = { onIntent(LoginIntent.ToggleBackupCode) },
         enabled = !state.isSubmitting,
     )
     LinkButton(
-        text = "Back to sign in",
+        text = words("login.back"),
         onClick = { onIntent(LoginIntent.BackToPassword) },
         enabled = !state.isSubmitting,
     )
@@ -109,7 +113,7 @@ private fun CodeStep(state: LoginState, onIntent: (LoginIntent) -> Unit) {
 @Composable
 private fun SubmitButton(state: LoginState, onIntent: (LoginIntent) -> Unit) {
     PrimaryButtonFullWidth(
-        text = if (state.isSubmitting) "Signing in..." else "Sign in",
+        text = LocalWords.current(if (state.isSubmitting) "login.submitting" else "login.submit"),
         onClick = { onIntent(LoginIntent.Submit) },
         enabled = !state.isSubmitting,
     )

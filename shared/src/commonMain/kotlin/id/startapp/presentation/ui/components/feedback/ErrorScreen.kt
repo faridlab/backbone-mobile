@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
 import id.startapp.presentation.ui.theme.ErrorRed
+import id.startapp.presentation.words.LocalWords
 
 /**
  * Backbone Loading Screen
@@ -74,7 +75,7 @@ fun LoadingScreen(
  * @param message Error message to display
  * @param modifier Modifier for the screen
  * @param onRetry Optional retry callback
- * @param title Optional title (default: "Something went wrong")
+ * @param title Optional title (default: "Something went wrong" in the current language)
  */
 @Composable
 fun ErrorScreen(
@@ -102,7 +103,7 @@ fun ErrorScreen(
 
             // Title
             Text(
-                text = title ?: "Something went wrong",
+                text = title ?: LocalWords.current("common.something_wrong"),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
@@ -136,7 +137,7 @@ fun ErrorScreen(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text("Retry")
+                        Text(LocalWords.current("common.retry"))
                     }
                 }
             }

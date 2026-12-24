@@ -21,7 +21,7 @@ data class HomeState(
     val unsentChanges: Long? = null,
     val isSigningOut: Boolean = false,
     val isSignedOut: Boolean = false,
-    /** Why signing out left something behind. */
+    /** Why signing out left something behind, as a key of the words table. */
     val signOutProblem: String? = null,
 ) : UiState
 
@@ -81,8 +81,7 @@ class HomeViewModel(
             setState {
                 copy(
                     isSignedOut = true,
-                    signOutProblem = "Signed out, but some data could not be removed from this device."
-                        .takeIf { failed },
+                    signOutProblem = "home.sign_out_incomplete".takeIf { failed },
                 )
             }
         }

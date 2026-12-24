@@ -32,6 +32,7 @@ import id.startapp.presentation.ui.components.feedback.LoadingIndicator
 import id.startapp.presentation.ui.components.input.SearchField
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
 import id.startapp.presentation.util.sentence
+import id.startapp.presentation.words.LocalWords
 import kotlinx.coroutines.Dispatchers
 
 @Composable
@@ -42,11 +43,12 @@ internal fun <E : Any, F : Any> ResourceListScreen(
     val resource = component.resource
     val state by viewModel.state.collectAsState(Dispatchers.Main.immediate)
     val query by viewModel.query.collectAsState(Dispatchers.Main.immediate)
+    val words = LocalWords.current
     Scaffold(
-        topBar = { BackboneTopBar(title = resource.title, showBackButton = true, onBackClick = component::back) },
+        topBar = { BackboneTopBar(title = words(resource.title), showBackButton = true, onBackClick = component::back) },
         floatingActionButton = {
             if (component.canCreate) {
-                FabButton(onClick = component::openCreate, icon = Icons.Default.Add, contentDescription = "Create")
+                FabButton(onClick = component::openCreate, icon = Icons.Default.Add, contentDescription = words("resource.create"))
             }
         },
     ) { padding ->
@@ -73,6 +75,7 @@ private fun <E : Any, F : Any> ListBody(
     state: CrudListState<E>,
     isSearching: Boolean,
 ) {
+    val words = LocalWords.current
     val error = state.error
     when {
         state.items.isNotEmpty() -> Records(component, viewModel, state)
@@ -83,11 +86,11 @@ private fun <E : Any, F : Any> ListBody(
                 Box(Modifier.fillParentMaxSize()) {
                     if (error != null) {
                         ErrorScreen(
-                            message = error.sentence(),
+                            message = words(error.sentence()),
                             onRetry = { viewModel.onIntent(CrudListIntent.Load) },
                         )
                     } else {
-                        EmptyState(message = if (isSearching) "No matches" else "Nothing here yet")
+                        EmptyState(message = words(if (isSearching) "resource.no_matches" else "resource.empty"))
                     }
                 }
             }
@@ -102,13 +105,14 @@ private fun <E : Any, F : Any> Records(
     state: CrudListState<E>,
 ) {
     val resource = component.resource
+    val words = LocalWords.current
     LazyColumn(Modifier.fillMaxSize()) {
         items(state.items, key = resource.id) { record ->
             val line = resource.line(record)
             ListItem(
                 headlineContent = { Text(line.title) },
                 supportingContent = line.subtitle?.let { { Text(it) } },
-                trailingContent = line.status?.let { { Text(it) } },
+                trailingContent = line.status?.let { { Text(words(it)) } },
                 modifier = Modifier.clickable { component.openDetail(resource.id(record)) },
             )
             HorizontalDivider()
@@ -120,11 +124,12 @@ private fun <E : Any, F : Any> Records(
 /** Stays above the records, so that a failed refresh or next page is seen wherever the list is. */
 @Composable
 private fun <E : Any> FailureNotice(viewModel: ResourceListViewModel<E>, state: CrudListState<E>) {
+    val words = LocalWords.current
     val error = state.error ?: return
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(error.sentence())
+        Text(words(error.sentence()))
         val retry = if (state.hasNext) CrudListIntent.LoadNextPage else CrudListIntent.Refresh
-        TertiaryButton(text = "Try again", onClick = { viewModel.onIntent(retry) })
+        TertiaryButton(text = words("common.try_again"), onClick = { viewModel.onIntent(retry) })
     }
 }
 

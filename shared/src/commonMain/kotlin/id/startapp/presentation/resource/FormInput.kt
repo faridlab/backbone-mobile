@@ -20,6 +20,7 @@ import id.startapp.presentation.ui.components.button.TertiaryButton
 import id.startapp.presentation.ui.components.input.AppTextField
 import id.startapp.presentation.ui.components.input.DropdownField
 import id.startapp.presentation.ui.components.input.textfields.DateTextField
+import id.startapp.presentation.words.LocalWords
 
 private const val MULTILINE_MIN_LINES = 3
 
@@ -31,7 +32,8 @@ internal fun <F> FormInput(
     enabled: Boolean,
     onChange: (String) -> Unit,
 ) {
-    val input = Input(if (field.required) "${field.label} *" else field.label, value, error, enabled, onChange)
+    val label = LocalWords.current(field.label)
+    val input = Input(if (field.required) "$label *" else label, value, error, enabled, onChange)
     when (val kind = field.kind) {
         is FieldKind.Text -> TextInput(input, KeyboardType.Text, kind.multiline)
         is FieldKind.Number -> TextInput(input, if (kind.decimal) KeyboardType.Decimal else KeyboardType.Number)
@@ -84,6 +86,7 @@ private fun SwitchInput(input: Input) {
 
 @Composable
 private fun ChoiceInput(input: Input, options: List<ChoiceOption>, required: Boolean) {
+    val words = LocalWords.current
     WithError(input.error) {
         DropdownField(
             label = input.label,
@@ -91,7 +94,7 @@ private fun ChoiceInput(input: Input, options: List<ChoiceOption>, required: Boo
             options = options,
             onOptionSelected = { input.onChange(it.value) },
             enabled = input.enabled,
-            displayText = { it.label },
+            displayText = { words(it.label) },
         )
         ClearButton(input, required)
     }
@@ -129,6 +132,6 @@ private fun ErrorText(text: String) {
 @Composable
 private fun ClearButton(input: Input, required: Boolean) {
     if (!required && input.value.isNotEmpty()) {
-        TertiaryButton(text = "Clear", onClick = { input.onChange("") }, enabled = input.enabled)
+        TertiaryButton(text = LocalWords.current("common.clear"), onClick = { input.onChange("") }, enabled = input.enabled)
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import id.startapp.presentation.ui.theme.BackboneDimensions
+import id.startapp.presentation.words.LocalWords
 
 /**
  * Backbone Dropdown Field
@@ -59,7 +60,7 @@ fun <T> DropdownField(
     options: List<T>,
     onOptionSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Select...",
+    placeholder: String = LocalWords.current("common.select"),
     enabled: Boolean = true,
     displayText: (T) -> String = { it.toString() }
 ) {
@@ -127,7 +128,7 @@ fun <T> DropdownField(
                         } else {
                             Icons.Default.KeyboardArrowDown
                         },
-                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        contentDescription = LocalWords.current(if (expanded) "common.collapse" else "common.expand"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

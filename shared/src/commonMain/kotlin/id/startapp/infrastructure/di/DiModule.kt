@@ -51,6 +51,7 @@ import id.startapp.infrastructure.sync.VersionTracker
 import id.startapp.presentation.resource.ResourceRegistry
 import id.startapp.presentation.resource.toHomeResources
 import id.startapp.presentation.resource.todoResource
+import id.startapp.presentation.words.Words
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
@@ -170,6 +171,7 @@ val resourceModule = module {
 val presentationModule = module {
     // Home offers every registered resource the user may read.
     single { get<ResourceRegistry>().toHomeResources() }
+    single { Words(storage = get()) }
 }
 
 /** Everything the app registers itself, on every platform. */

@@ -14,35 +14,42 @@ import id.startapp.domain.demo.entity.TodoPriority
 /** The sample resource: the demo todos. Copy its shape to register a resource of your own. */
 fun todoResource(service: TodoService): Resource<Todo, TodoFormData> = Resource(
     name = "todo",
-    title = "Todos",
+    title = "todo.title",
     service = service,
     id = { it.id },
-    line = { ListLine(it.title, it.description, if (it.isCompleted) "Done" else "Open") },
+    line = { ListLine(it.title, it.description, if (it.isCompleted) "todo.status.done" else "todo.status.open") },
     rows = { todo ->
         listOf(
-            DetailRow("Title", todo.title),
-            DetailRow("Description", todo.description ?: "-"),
-            DetailRow("Priority", todo.priorityLabel),
-            DetailRow("Completed", if (todo.isCompleted) "Yes" else "No"),
-            DetailRow("Due date", todo.toFormData().dueDate?.toString() ?: "-"),
+            DetailRow("todo.field.title", todo.title),
+            DetailRow("todo.field.description", todo.description ?: "-"),
+            DetailRow("todo.field.priority", priorityKey(TodoPriority.fromInt(todo.priority)), isWord = true),
+            DetailRow("todo.field.completed", if (todo.isCompleted) "common.yes" else "common.no", isWord = true),
+            DetailRow("todo.field.due_date", todo.toFormData().dueDate?.toString() ?: "-"),
         )
     },
     form = ResourceForm(todoFields, blank = { TodoFormData() }, of = Todo::toFormData),
     searchFilter = "title[contain]",
 )
 
+private fun priorityKey(priority: TodoPriority) = "todo.priority.${priority.name.lowercase()}"
+
 private val todoFields = listOf(
-    textField<TodoFormData>("title", "Title", { it.title }, { f, v -> f.copy(title = v.orEmpty()) }, required = true),
-    textField("description", "Description", { it.description }, { f, v -> f.copy(description = v) }, multiline = true),
+    textField<TodoFormData>(
+        "title", "todo.field.title", { it.title }, { f, v -> f.copy(title = v.orEmpty()) }, required = true,
+    ),
+    textField(
+        "description", "todo.field.description", { it.description }, { f, v -> f.copy(description = v) },
+        multiline = true,
+    ),
     choiceField(
         "priority",
-        "Priority",
+        "todo.field.priority",
         TodoPriority.entries,
         { it.priority },
         { f, v -> f.copy(priority = v ?: TodoPriority.LOW) },
         required = true,
-        optionLabel = { priority -> priority.name.lowercase().replaceFirstChar { it.uppercase() } },
+        optionLabel = ::priorityKey,
     ),
-    switchField("isCompleted", "Completed", { it.isCompleted }, { f, v -> f.copy(isCompleted = v) }),
-    dateField("dueDate", "Due date", { it.dueDate }, { f, v -> f.copy(dueDate = v) }),
+    switchField("isCompleted", "todo.field.completed", { it.isCompleted }, { f, v -> f.copy(isCompleted = v) }),
+    dateField("dueDate", "todo.field.due_date", { it.dueDate }, { f, v -> f.copy(dueDate = v) }),
 )

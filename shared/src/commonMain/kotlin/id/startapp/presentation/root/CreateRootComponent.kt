@@ -27,6 +27,7 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
     val authRepository = koin.get<AuthRepository>()
     return RootComponent(
         componentContext = componentContext,
+        words = koin.get(),
         dependencies = RootDependencies(
             isSignedIn = authRepository::isAuthenticated,
             appEvents = koin.get<AppEventBus>().events,

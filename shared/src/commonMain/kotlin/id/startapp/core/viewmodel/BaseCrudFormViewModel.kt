@@ -9,6 +9,7 @@ import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
 import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
+import id.startapp.presentation.words.Phrase
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.uuid.ExperimentalUuidApi
@@ -26,9 +27,10 @@ data class CrudFormState(
     val values: Map<String, String> = emptyMap(),
     /** The values the record had when the form opened. */
     val initial: Map<String, String> = emptyMap(),
+    /** By field key: a key of the words table or the server's own message. */
     val fieldErrors: Map<String, String> = emptyMap(),
     /** An error that belongs to no field. */
-    val error: String? = null,
+    val error: Phrase? = null,
     val isLoading: Boolean = false,
     val loadError: NetworkError? = null,
     val isSaving: Boolean = false,
@@ -151,10 +153,10 @@ open class BaseCrudFormViewModel<E, F>(
         for (field in form.fields) {
             val text = currentState.values[field.key].orEmpty()
             if (field.required && text.isBlank()) {
-                errors[field.key] = "Required"
+                errors[field.key] = "error.required"
             } else if (text != currentState.initial[field.key]) {
                 val written = field.write(value, text)
-                if (written == null) errors[field.key] = "Not a valid value" else value = written
+                if (written == null) errors[field.key] = "error.invalid_value" else value = written
             }
         }
         return value to errors
@@ -175,7 +177,11 @@ open class BaseCrudFormViewModel<E, F>(
             copy(
                 isSaving = false,
                 fieldErrors = onFields.associate { keys.getValue(it.key.normalized()) to it.value },
-                error = rest.ifEmpty { if (onFields.isEmpty()) error.message else null },
+                error = when {
+                    rest.isNotEmpty() -> Phrase(rest)
+                    onFields.isEmpty() -> Phrase("error.validation_failed")
+                    else -> null
+                },
             )
         }
     }

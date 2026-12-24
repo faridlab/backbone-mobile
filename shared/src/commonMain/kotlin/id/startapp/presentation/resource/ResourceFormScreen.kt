@@ -26,6 +26,7 @@ import id.startapp.presentation.ui.components.feedback.ErrorScreen
 import id.startapp.presentation.ui.components.feedback.LoadingIndicator
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
 import id.startapp.presentation.util.sentence
+import id.startapp.presentation.words.LocalWords
 import kotlinx.coroutines.Dispatchers
 
 @Composable
@@ -34,10 +35,11 @@ internal fun <E : Any, F : Any, FE, FF> ResourceFormScreen(
     viewModel: BaseCrudFormViewModel<FE, FF>,
 ) {
     val state by viewModel.state.collectAsState(Dispatchers.Main.immediate)
+    val words = LocalWords.current
     Scaffold(
         topBar = {
             BackboneTopBar(
-                title = if (viewModel.id == null) "Create" else "Edit",
+                title = words(if (viewModel.id == null) "resource.create" else "resource.edit"),
                 showBackButton = true,
                 onBackClick = component::back,
             )
@@ -48,7 +50,7 @@ internal fun <E : Any, F : Any, FE, FF> ResourceFormScreen(
             when {
                 state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))
                 loadError != null -> ErrorScreen(
-                    message = loadError.sentence(),
+                    message = words(loadError.sentence()),
                     onRetry = { viewModel.onIntent(CrudFormIntent.Load) },
                 )
                 else -> Inputs(viewModel, state)
@@ -57,9 +59,9 @@ internal fun <E : Any, F : Any, FE, FF> ResourceFormScreen(
     }
     if (state.isConfirmingDiscard) {
         ConfirmDialog(
-            title = "Discard your changes?",
-            confirm = "Discard",
-            dismiss = "Keep editing",
+            title = words("resource.discard_question"),
+            confirm = words("resource.discard"),
+            dismiss = words("resource.keep_editing"),
             onConfirm = component::discard,
             onDismiss = { viewModel.onIntent(CrudFormIntent.KeepEditing) },
         )
@@ -68,6 +70,7 @@ internal fun <E : Any, F : Any, FE, FF> ResourceFormScreen(
 
 @Composable
 private fun <E, F> Inputs(viewModel: BaseCrudFormViewModel<E, F>, state: CrudFormState) {
+    val words = LocalWords.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -76,14 +79,14 @@ private fun <E, F> Inputs(viewModel: BaseCrudFormViewModel<E, F>, state: CrudFor
             FormInput(
                 field = field,
                 value = state.values[field.key].orEmpty(),
-                error = state.fieldErrors[field.key],
+                error = state.fieldErrors[field.key]?.let { words(it) },
                 enabled = state.canEdit,
                 onChange = { viewModel.onIntent(CrudFormIntent.Change(field.key, it)) },
             )
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(words(it), color = MaterialTheme.colorScheme.error) }
         PrimaryLoadingButton(
-            text = "Save",
+            text = words("resource.save"),
             onClick = { viewModel.onIntent(CrudFormIntent.Submit) },
             enabled = state.canEdit,
             isLoading = state.isSaving,
