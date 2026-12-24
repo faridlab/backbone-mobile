@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +42,7 @@ import id.startapp.presentation.words.LocalWords
  *
  * @param url the address; null or blank shows the unavailable state without a request
  * @param contentDescription what the picture shows, for screen readers; null when it only decorates
+ * @param colorFilter applied to the picture, not to the surface or the unavailable icon
  */
 @Composable
 fun RemoteImage(
@@ -48,9 +50,10 @@ fun RemoteImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    colorFilter: ColorFilter? = null,
 ) {
     val loader = RemoteImageCache.loader(LocalPlatformContext.current)
-    RemoteImage(url, contentDescription, loader, modifier, contentScale)
+    RemoteImage(url, contentDescription, loader, modifier, contentScale, colorFilter)
 }
 
 @Composable
@@ -60,6 +63,7 @@ internal fun RemoteImage(
     loader: ImageLoader,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    colorFilter: ColorFilter? = null,
 ) {
     val address = url?.takeIf { it.isNotBlank() }
     var failed by remember(address, loader) { mutableStateOf(address == null) }
@@ -84,6 +88,7 @@ internal fun RemoteImage(
                 imageLoader = loader,
                 modifier = Modifier.matchParentSize(),
                 contentScale = contentScale,
+                colorFilter = colorFilter,
                 onState = { state ->
                     loaded = state is AsyncImagePainter.State.Success
                     failed = state is AsyncImagePainter.State.Error

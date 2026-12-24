@@ -296,9 +296,10 @@ outside it: a change of form drops what the content only remembers.
 
 ### Remote pictures
 
-`RemoteImage(url, contentDescription, modifier, contentScale)` loads a picture over http or https
+`RemoteImage(url, contentDescription, modifier, contentScale, colorFilter)` loads a picture over http or https
 with Coil, decodes it at about the size it is drawn and caches it in memory and on disk. Give it a
-size or an aspect ratio; it has none of its own.
+size or an aspect ratio; it has none of its own. `colorFilter` recolours the picture, not the
+placeholder or the unavailable icon.
 
 - **No session.** Pictures are fetched by a client of their own that has no access token, because
   an address can point anywhere. A private picture needs an address that carries its own
