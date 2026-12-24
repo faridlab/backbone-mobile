@@ -134,7 +134,7 @@ object PasswordValidator {
             }
 
             // Format: "Password must contain: uppercase, lowercase, number, special character."
-            "Password must contain: ${requirements.joinToString(", ", ".", "")}"
+            "Password must contain: ${requirements.joinToString(", ", postfix = ".")}"
         }
     }
 
@@ -153,7 +153,7 @@ object PasswordValidator {
         }
     }
 
-    private val SPECIAL_CHARS = setOf('@', '#', '$', '%', '^', '&', '+', '=', '!', '?', '*', '.', '~')
+    private val SPECIAL_CHARS = """!@#$%^&*()_+-=[]{};':"\|,.<>/?~""".toSet()
 
     /**
      * Mask a password for safe logging/debugging.

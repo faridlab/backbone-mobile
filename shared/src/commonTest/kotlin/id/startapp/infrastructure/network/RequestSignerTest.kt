@@ -19,13 +19,16 @@ class RequestSignerTest {
     private val secretKey = "test-secret-key-for-signing"
 
     @Test
-    fun `signRequest generates consistent signature`() {
+    fun `signRequest signs each request with a fresh nonce and both signatures verify`() {
         val signer = RequestSigner(apiKey, secretKey)
 
         val result1 = signer.signRequest("GET", "/api/v1/users", "", "")
         val result2 = signer.signRequest("GET", "/api/v1/users", "", "")
 
-        assertEquals(result1.signature, result2.signature)
+        assertNotEquals(result1.nonce, result2.nonce)
+        listOf(result1, result2).forEach {
+            assertTrue(signer.verifySignature("GET", "/api/v1/users", "", "", it.signature, it.timestamp, it.nonce))
+        }
     }
 
     @Test

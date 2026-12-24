@@ -1,14 +1,15 @@
 package id.startapp.infrastructure.network
 
 import id.startapp.domain.types.NetworkError
-import io.ktor.utils.io.errors.IOException
+import id.startapp.domain.types.ConnectivityException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.yield
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertFailsWith
@@ -66,17 +67,29 @@ class RetryHandlerTest {
     }
 
     @Test
-    fun `retryWithBackoff does not retry non-retryable error`() = runTest {
+    fun `retryWithBackoff propagates cancellation`() = runTest {
         var attempts = 0
-        val result = retryWithBackoff(
-            config = RetryConfig(maxAttempts = 3)
-        ) {
-            attempts++
-            throw kotlinx.coroutines.CancellationException("Cancelled")
+        // Cancellation must propagate, not be caught or retried
+        assertFailsWith<CancellationException> {
+            retryWithBackoff(config = RetryConfig(maxAttempts = 3)) {
+                attempts++
+                throw CancellationException("Cancelled")
+            }
         }
 
-        // CancellationException should propagate, not be caught
         assertEquals(1, attempts)
+    }
+
+    @Test
+    fun `retryWithBackoff stops at a non-retryable error and reports the attempts made`() = runTest {
+        var attempts = 0
+        val result = retryWithBackoff(config = RetryConfig(maxAttempts = 3)) {
+            attempts++
+            throw IllegalStateException("Not retryable")
+        }
+
+        assertEquals(1, attempts)
+        assertEquals(1, (result as RetryResult.Failure).attempts)
     }
 
     @Test
@@ -94,13 +107,10 @@ class RetryHandlerTest {
             backoffMultiplier = 2.0
         )
 
-        val delay1 = calculateBackoff(1, config)
-        val delay2 = calculateBackoff(2, config)
-        val delay3 = calculateBackoff(3, config)
-
-        // Each delay should be approximately 2x the previous
-        assertTrue(delay2 >= delay1 * 1.5) // Allow for jitter
-        assertTrue(delay3 >= delay2 * 1.5)
+        // The base doubles each time; jitter moves it by at most 25% either way
+        listOf(100.milliseconds, 200.milliseconds, 400.milliseconds).forEachIndexed { index, base ->
+            assertTrue(calculateBackoff(index + 1, config) in base * 0.75..base * 1.25)
+        }
     }
 
     @Test
@@ -112,8 +122,10 @@ class RetryHandlerTest {
             backoffMultiplier = 10.0 // Very aggressive multiplier
         )
 
-        val delay10 = calculateBackoff(5, config)
-        assertTrue(delay10 <= config.maxDelay)
+        // Jitter is random, so sample enough delays to catch one above the cap
+        repeat(100) {
+            assertTrue(calculateBackoff(5, config) <= config.maxDelay)
+        }
     }
 
     @Test
@@ -123,14 +135,14 @@ class RetryHandlerTest {
     }
 
     @Test
-    fun `UnknownHostException is not retryable`() {
-        val error = java.net.UnknownHostException("Unknown host")
+    fun `ConnectivityException is not retryable`() {
+        val error = ConnectivityException()
         assertFalse(error.isRetryable())
     }
 
     @Test
-    fun `NetworkError NetworkError is retryable`() {
-        val error = NetworkError.NetworkError()
+    fun `NetworkError ConnectivityError is retryable`() {
+        val error = NetworkError.ConnectivityError()
         assertTrue(error.isRetryable())
     }
 

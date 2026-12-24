@@ -43,22 +43,15 @@ object FilterValidator {
      * Validates sort field name to prevent SQL injection.
      *
      * @param sortBy The sort field name
-     * @param allowedFields List of allowed field names
-     * @return The sort field if valid, default "created_at" otherwise
+     * @param allowedFields Field names the caller accepts, or null to accept any well-formed name
+     * @return The sort field if valid and allowed, default "created_at" otherwise
      */
-    fun validateSortField(sortBy: String, allowedFields: Set<String> = DEFAULT_SORT_FIELDS): String {
+    fun validateSortField(sortBy: String, allowedFields: Set<String>? = null): String {
         // Only allow alphanumeric characters and underscores
-        if (sortBy.matches(Regex("^[a-zA-Z0-9_]+$"))) {
+        val isWellFormed = sortBy.matches(Regex("^[a-zA-Z0-9_]+$"))
+        if (isWellFormed && (allowedFields == null || sortBy in allowedFields)) {
             return sortBy
         }
         return "created_at"
     }
-
-    /**
-     * Default allowed sort fields for common entities.
-     */
-    private val DEFAULT_SORT_FIELDS = setOf(
-        "id", "created_at", "updated_at", "name",
-        "code", "status", "sort_order"
-    )
 }

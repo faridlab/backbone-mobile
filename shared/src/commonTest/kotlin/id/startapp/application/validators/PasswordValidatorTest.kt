@@ -110,7 +110,7 @@ class PasswordValidatorTest {
         val specialChars = listOf('@', '#', '$', '%', '^', '&', '+', '=', '!', '?', '*', '.', '~')
         specialChars.forEach { char ->
             val result = PasswordValidator.validate("TestPass123$char")
-            assertTrue("Password with '$char' should be valid", result is PasswordValidator.ValidationResult.Valid)
+            assertTrue(result is PasswordValidator.ValidationResult.Valid, "Password with '$char' should be valid")
         }
     }
 
@@ -171,18 +171,26 @@ class PasswordValidatorTest {
         assertEquals(null, firstError)
     }
 
+    @Test
+    fun `getErrorMessage lists every missing requirement in one sentence`() {
+        val message = PasswordValidator.getErrorMessage(
+            listOf(PasswordValidator.PasswordError.NO_UPPERCASE, PasswordValidator.PasswordError.NO_DIGIT)
+        )
+        assertEquals("Password must contain: an uppercase letter (A-Z), a number (0-9).", message)
+    }
+
     // Edge Cases
 
     @Test
-    fun `validate accepts password with all uppercase and special char`() {
+    fun `validate rejects password with only uppercase letters`() {
         val result = PasswordValidator.validate("AAAAAA1@")
-        assertTrue(result is PasswordValidator.ValidationResult.Valid)
+        assertEquals(PasswordValidator.ValidationResult.Invalid(listOf(PasswordValidator.PasswordError.NO_LOWERCASE)), result)
     }
 
     @Test
-    fun `validate accepts password with all lowercase and special char`() {
+    fun `validate rejects password with only lowercase letters`() {
         val result = PasswordValidator.validate("aaaaaa1@")
-        assertTrue(result is PasswordValidator.ValidationResult.Valid)
+        assertEquals(PasswordValidator.ValidationResult.Invalid(listOf(PasswordValidator.PasswordError.NO_UPPERCASE)), result)
     }
 
     @Test
