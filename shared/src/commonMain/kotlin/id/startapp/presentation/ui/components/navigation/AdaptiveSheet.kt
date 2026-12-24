@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -69,7 +69,6 @@ internal const val SCRIM_TAG = "adaptive_sheet_scrim"
 
 private val DIALOG_MAX_WIDTH = 560.dp
 private val SIDE_MAX_WIDTH = 400.dp
-private val CORNER = 28.dp
 
 /**
  * A layer over the screen with a title, a close button, content that scrolls, and an optional row of
@@ -139,9 +138,9 @@ private fun WindowedSheet(
             Surface(
                 modifier = placement.fillMaxWidth(),
                 shape = if (atSide) {
-                    RoundedCornerShape(topStart = CORNER, bottomStart = CORNER)
+                    MaterialTheme.shapes.extraLarge.copy(topEnd = ZeroCornerSize, bottomEnd = ZeroCornerSize)
                 } else {
-                    RoundedCornerShape(CORNER)
+                    MaterialTheme.shapes.extraLarge
                 },
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {

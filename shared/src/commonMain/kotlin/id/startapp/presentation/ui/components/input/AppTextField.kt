@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +26,6 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneShapes
 
 /**
  * Backbone App Text Field
@@ -168,7 +166,7 @@ fun AppTextField(
                 cursorColor = MaterialTheme.colorScheme.primary,
                 errorCursorColor = MaterialTheme.colorScheme.error
             ),
-            shape = RoundedCornerShape(BackboneShapes.InputRadius.dp)
+            shape = MaterialTheme.shapes.medium
         )
     }
 }
@@ -299,7 +297,7 @@ fun AppTextField(
                 cursorColor = MaterialTheme.colorScheme.primary,
                 errorCursorColor = MaterialTheme.colorScheme.error
             ),
-            shape = RoundedCornerShape(BackboneShapes.InputRadius.dp)
+            shape = MaterialTheme.shapes.medium
         )
     }
 }

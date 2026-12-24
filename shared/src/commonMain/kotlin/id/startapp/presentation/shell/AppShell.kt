@@ -1,6 +1,5 @@
 package id.startapp.presentation.shell
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.domain.auth.entity.User
@@ -79,23 +78,12 @@ class AuthOptions(
 )
 
 /**
- * @property name shown while the app starts
- * @property logo drawn above the name while the app starts
- * @property lightColors replaces the skeleton's light colours
- * @property darkColors replaces the skeleton's dark colours
- */
-class Brand(
-    val name: String = "Backbone",
-    val logo: (@Composable () -> Unit)? = null,
-    val lightColors: ColorScheme? = null,
-    val darkColors: ColorScheme? = null,
-)
-
-/**
  * One tab of the product's own.
  *
  * @property id unique among the tabs, and kept in the saved navigation state
  * @property label a key of the words table, or the text itself
+ * @property icon the tab's icon
+ * @property selectedIcon the icon while the tab is selected; [icon] unless given
  * @property screen builds what the tab shows, the first time it is selected
  * @property permission what the user needs to see the tab, such as `todo:read`; null shows it to all
  * @property badge a number shown on the tab while it is above zero. A number about somebody's data is
@@ -108,6 +96,7 @@ class AppTab(
     val screen: ScreenOpener,
     val permission: String? = null,
     val badge: Flow<Int>? = null,
+    val selectedIcon: ImageVector = icon,
 )
 
 /**

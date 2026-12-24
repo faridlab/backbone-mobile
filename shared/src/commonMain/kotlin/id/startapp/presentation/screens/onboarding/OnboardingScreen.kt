@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import id.startapp.presentation.shell.OnboardingPage
+import id.startapp.presentation.shell.buttonShape
+import id.startapp.presentation.shell.mainButtonColors
 import id.startapp.presentation.words.LocalWords
 
 /** On a wide screen the text and the button stay this narrow, in the middle. */
@@ -68,6 +71,8 @@ fun OnboardingScreen(component: OnboardingComponent) {
         Button(
             onClick = { if (isLast) component.finish() else component.show(page + 1) },
             modifier = Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth(),
+            colors = mainButtonColors(),
+            shape = buttonShape(ButtonDefaults.shape),
         ) {
             Text(words(if (isLast) "onboarding.start" else "onboarding.next"))
         }

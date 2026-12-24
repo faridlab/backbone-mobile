@@ -1,6 +1,13 @@
 package id.startapp.presentation.ui
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -90,5 +97,22 @@ class RemoteImageTest {
 
         onNodeWithContentDescription("A picture").assert(unavailable)
         assertEquals(0, engine.requestHistory.size)
+    }
+
+    @Test
+    fun `a colour filter recolours the picture`() = runComposeUiTest {
+        val loader = loader(MockEngine { respond(PNG, headers = headersOf(HttpHeaders.ContentType, "image/png")) })
+        var filter by mutableStateOf<ColorFilter?>(null)
+        setContent {
+            RemoteImage("https://example.com/red.png", "A picture", loader, Modifier.size(40.dp), colorFilter = filter)
+        }
+        waitUntil(timeoutMillis = TIMEOUT_MS) { loader.memoryCache?.keys?.isNotEmpty() == true }
+        val picture = onNodeWithContentDescription("A picture")
+        assertEquals(Color.Red, picture.captureToImage().toPixelMap().run { this[width / 2, height / 2] })
+
+        filter = ColorFilter.tint(Color.Green)
+        waitForIdle()
+
+        assertEquals(Color.Green, picture.captureToImage().toPixelMap().run { this[width / 2, height / 2] })
     }
 }

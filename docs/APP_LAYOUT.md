@@ -80,7 +80,7 @@ read, so anything else is reached from there.
 | Part | What it does |
 |---|---|
 | Profile | Name, email and the product's rows. Read only. Without a profile from the service it says so |
-| Appearance | Follow the device, light or dark; saved on the device |
+| Appearance | Follow the device, light or dark; saved on the device. Not shown for a light-only brand |
 | Language | Follow the device, English or Indonesian; saved on the device |
 | Security | Change password, two-factor sign-in where the product names its routes, and sign out everywhere |
 | Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
@@ -131,8 +131,87 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages, the
+`AppShell` holds the brand (see [Look](#look)), the tabs, the intro pages, the
 inbox switch, which screens Login leads to and what Account shows of the product's.
+
+## Look
+
+`AppShell(brand = Brand(...))` sets how the app looks, on the skeleton's own screens too. Whatever is
+left out keeps the skeleton's look.
+
+| `Brand` | Changes | Default |
+|---|---|---|
+| `lightColors`, `darkColors` | The colour schemes | The skeleton's |
+| `lightOnly` | Keeps the app light and takes the appearance choice off Account | off |
+| `typography` | All text styles. Composable, so it can use fonts from Compose resources | The system font |
+| `shapes` | `medium` rounds text fields, `extraLarge` sheets and dialogs, `small` outlined buttons | Material's |
+| `buttonShape` | The shape of the filled and outlined buttons | Pill, `shapes.small` when outlined |
+| `lightAction`, `darkAction` | Container and content colour of the filled main buttons, apart from `primary`, which links and focused fields keep | `primary` |
+
+`lightAction` and `darkAction` reach `PrimaryButton`, the onboarding button and the buttons of the
+empty and error states. The printer, tree and discount code widgets keep colours of their own. A
+product chooses colours that read on each other.
+
+```kotlin
+AppShell(
+    brand = Brand(
+        name = "Sample",
+        lightOnly = true,
+        lightColors = sampleColors, // primary stays for links and focus
+        typography = { sampleTypography() },
+        buttonShape = RoundedCornerShape(12.dp),
+        lightAction = ActionColors(container = accent, content = Color.White),
+    ),
+)
+```
+
+### Tab bar and rail
+
+`Brand(navigation = { NavigationStyle(...) })` styles both. It is read inside the theme, so it can take
+colours from `MaterialTheme.colorScheme`. The skeleton still draws the items: their semantics, badges,
+insets and touch size do not change, and the selected tab is announced whatever marks it.
+
+| `NavigationStyle` | Changes | Default |
+|---|---|---|
+| `mark` | `TabMark.Pill`, `Line` (along the top of the bar, the leading edge of the rail) or `None` | `Pill` |
+| `markColor` | The pill's or line's colour | Material's; `primary` for a line |
+| `selectedColor`, `unselectedColor` | Icon and label | Material's |
+| `label`, `selectedLabel` | The labels' text style, without a colour | Material's |
+| `borderColor` | A hairline between the bar or rail and the screen | none |
+| `railHeader` | Drawn above the rail's tabs, such as a logo | none |
+
+Icons are `AppTab(icon, selectedIcon)` for a product's tabs and `Brand(homeIcon, inboxIcon,
+accountIcon)` for the others, each a `TabIcons(icon, selected)`.
+
+```kotlin
+Brand(
+    homeIcon = TabIcons(Icons.Outlined.Home),
+    accountIcon = TabIcons(Icons.Outlined.Person),
+    navigation = {
+        val label = MaterialTheme.typography.labelMedium
+        NavigationStyle(
+            mark = TabMark.Line,
+            markColor = accent,
+            selectedColor = MaterialTheme.colorScheme.onSurface,
+            unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            label = label,
+            selectedLabel = label.copy(fontWeight = FontWeight.SemiBold),
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            railHeader = { SampleLogo() },
+        )
+    },
+)
+```
+
+### App name and launcher icon
+
+`Brand(name)` is the name inside the app. The name and icon on the device belong to each platform,
+and a product replaces them in its clone:
+
+| | Android | iOS |
+|---|---|---|
+| Name | `app_name` in `android/src/main/res/values/strings.xml` | `CFBundleDisplayName` in `ios/iosApp/Info.plist` |
+| Icon | `ic_launcher*` in `android/src/main/res/mipmap-*` | `ios/iosApp/Assets.xcassets/AppIcon.appiconset` |
 
 ## Home tab
 
@@ -296,9 +375,10 @@ outside it: a change of form drops what the content only remembers.
 
 ### Remote pictures
 
-`RemoteImage(url, contentDescription, modifier, contentScale)` loads a picture over http or https
+`RemoteImage(url, contentDescription, modifier, contentScale, colorFilter)` loads a picture over http or https
 with Coil, decodes it at about the size it is drawn and caches it in memory and on disk. Give it a
-size or an aspect ratio; it has none of its own.
+size or an aspect ratio; it has none of its own. `colorFilter` recolours the picture, not the
+placeholder or the unavailable icon.
 
 - **No session.** Pictures are fetched by a client of their own that has no access token, because
   an address can point anywhere. A private picture needs an address that carries its own

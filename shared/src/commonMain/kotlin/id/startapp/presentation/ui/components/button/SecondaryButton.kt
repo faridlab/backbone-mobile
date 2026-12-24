@@ -11,9 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import id.startapp.presentation.shell.buttonShape
 
 /**
  * Backbone Secondary Button
@@ -62,7 +61,7 @@ fun SecondaryButton(
             horizontal = 24.dp,
             vertical = 12.dp
         ),
-        shape = MaterialTheme.shapes.small
+        shape = buttonShape(MaterialTheme.shapes.small)
     ) {
         ButtonContent(text, leading, trailing)
     }
@@ -102,7 +101,7 @@ fun SecondaryButton(
             horizontal = 24.dp,
             vertical = 12.dp
         ),
-        shape = MaterialTheme.shapes.small
+        shape = buttonShape(MaterialTheme.shapes.small)
     ) {
         ButtonContent(text, leading, trailing)
     }
@@ -143,15 +142,11 @@ fun SecondaryButtonDestructive(
             horizontal = 24.dp,
             vertical = 12.dp
         ),
-        shape = MaterialTheme.shapes.small
+        shape = buttonShape(MaterialTheme.shapes.small)
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                fontWeight = FontWeight.Medium,
-                lineHeight = MaterialTheme.typography.labelLarge.lineHeight
-            )
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
@@ -168,11 +163,7 @@ private fun RowScope.ButtonContent(
     leading?.invoke()
     Text(
         text = text,
-        style = TextStyle(
-            fontSize = MaterialTheme.typography.labelLarge.fontSize,
-            fontWeight = FontWeight.Medium,
-            lineHeight = MaterialTheme.typography.labelLarge.lineHeight
-        )
+        style = MaterialTheme.typography.labelLarge
     )
     trailing?.invoke()
 }

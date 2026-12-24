@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.startapp.presentation.shell.buttonShape
+import id.startapp.presentation.shell.mainButtonColors
 import id.startapp.presentation.ui.theme.BackboneDimensions
 import id.startapp.presentation.words.LocalWords
 
@@ -122,9 +124,8 @@ fun ErrorScreen(
                 // TODO: Use PrimaryButton when available
                 Button(
                     onClick = onRetry,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    colors = mainButtonColors(),
+                    shape = buttonShape(ButtonDefaults.shape)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -252,9 +253,8 @@ fun NotFoundScreen(
             if (onBack != null) {
                 Button(
                     onClick = onBack,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    colors = mainButtonColors(),
+                    shape = buttonShape(ButtonDefaults.shape)
                 ) {
                     Text("Go Back")
                 }

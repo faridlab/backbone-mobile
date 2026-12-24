@@ -26,36 +26,17 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.PredictiveBackGestureOverlay
 import com.arkivanov.essenty.backhandler.BackDispatcher
-import com.arkivanov.essenty.lifecycle.LifecycleRegistry
-import com.arkivanov.essenty.lifecycle.resume
-import id.startapp.application.usecases.auth.CompleteMfaLoginUseCase
-import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
-import id.startapp.application.usecases.auth.FakeAuthRepository
-import id.startapp.application.usecases.auth.GetCurrentUserUseCase
-import id.startapp.application.usecases.auth.LoginUseCase
-import id.startapp.application.usecases.auth.LogoutUseCase
-import id.startapp.presentation.root.Session
-import id.startapp.presentation.screens.account.AccountViewModel
-import id.startapp.presentation.screens.account.accountDependencies
-import id.startapp.presentation.screens.auth.AuthDependencies
-import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.ScreenContent
 import id.startapp.presentation.screens.home.ScreenOpener
-import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.screens.main.MainComponent
-import id.startapp.presentation.screens.main.MainDependencies
 import id.startapp.presentation.screens.main.MainScreen
-import id.startapp.presentation.screens.main.MainViewModel
 import id.startapp.presentation.shell.AppTab
-import id.startapp.presentation.shell.AuthOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 
 /** Touches on the tabs and on the full screens above them, as a guest has them. */
@@ -91,53 +72,12 @@ class ShellTouchTest {
         }
     }
 
-    private fun main(): MainComponent {
-        val repository = FakeAuthRepository()
-        val tabs = listOf(AppTab("saved", "Saved", Icons.Default.Home, page, badge = flowOf(3)))
-        val lifecycle = LifecycleRegistry()
-        val auth = AuthDependencies(
-            AuthOptions(),
-            loginViewModel = { message ->
-                LoginViewModel(
-                    LoginUseCase(repository),
-                    CompleteMfaLoginUseCase(repository),
-                    EnrolAtSignInUseCase(repository),
-                    message,
-                    Dispatchers.Unconfined,
-                )
-            },
-            formViewModel = { _, _, _ -> error("No test here opens a form") },
-        )
-        val component = MainComponent(
-            componentContext = DefaultComponentContext(lifecycle, backHandler = back),
-            dependencies = MainDependencies(
-                home = HomeResources(),
-                homeScreen = page,
-                tabs = tabs,
-                covers = mapOf("detail" to detail),
-                auth = auth,
-                viewModel = {
-                    MainViewModel(
-                        emptyList(),
-                        tabs,
-                        GetCurrentUserUseCase(repository),
-                        Dispatchers.Unconfined,
-                        loadsAtStart = false,
-                    )
-                },
-                accountViewModel = {
-                    AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
-                },
-                account = accountDependencies(),
-            ),
-            isOnline = flowOf(true),
-            onSignedOut = {},
-            context = Dispatchers.Unconfined,
-            sessionLink = MainComponent.SessionLink(Session(signedIn = false)),
-        )
-        lifecycle.resume()
-        return component
-    }
+    private fun main() = guestShell(
+        tabs = listOf(AppTab("saved", "Saved", Icons.Default.Home, page, badge = flowOf(3))),
+        page = page,
+        covers = mapOf("detail" to detail),
+        back = back,
+    )
 
     private fun ComposeUiTest.show(component: MainComponent, width: Dp = 400.dp) {
         setContent {

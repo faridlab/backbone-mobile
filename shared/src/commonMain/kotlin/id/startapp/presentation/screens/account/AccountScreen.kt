@@ -86,7 +86,7 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
                     Profile(component, main.user)
                     Security(component, state)
                 }
-                if (shell.account.showAppearance) AppearanceChoice(component)
+                if (shell.account.showAppearance && !shell.brand.lightOnly) AppearanceChoice(component)
                 if (shell.account.showLanguage) LanguageChoice(component)
                 if (!main.isGuest) Sync(component.sync, isOnline)
                 main.settings.forEach { section ->
