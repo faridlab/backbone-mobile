@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneShapes
 
 /**
@@ -59,9 +58,9 @@ fun PrimaryButton(
         enabled = enabled,
         interactionSource = interactionSource,
         colors = ButtonColors(
-            containerColor = BackboneBlue,
-            contentColor = Color.White,
-            disabledContainerColor = BackboneBlue.copy(alpha = 0.12f),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
             disabledContentColor = Color.White.copy(alpha = 0.38f)
         ),
         contentPadding = PaddingValues(

@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
 
 /**
@@ -38,7 +37,7 @@ import id.startapp.presentation.ui.theme.BackboneDimensions
 fun LoadingScreen(
     message: String? = null,
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue
+    color: Color = MaterialTheme.colorScheme.primary
 ) {
     Box(
         modifier = modifier.fillMaxSize(),
@@ -80,7 +79,7 @@ fun LoadingScreen(
 fun InlineLoading(
     message: String? = null,
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue
+    color: Color = MaterialTheme.colorScheme.primary
 ) {
     Column(
         modifier = modifier,

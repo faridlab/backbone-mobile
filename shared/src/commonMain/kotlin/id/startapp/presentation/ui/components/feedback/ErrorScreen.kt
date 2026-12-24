@@ -22,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
-import id.startapp.presentation.ui.theme.ErrorRed
 import id.startapp.presentation.words.LocalWords
 
 /**
@@ -97,7 +95,7 @@ fun ErrorScreen(
             Icon(
                 imageVector = Icons.Rounded.ErrorOutline,
                 contentDescription = null,
-                tint = ErrorRed,
+                tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(64.dp)
             )
 
@@ -125,7 +123,7 @@ fun ErrorScreen(
                 Button(
                     onClick = onRetry,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BackboneBlue
+                        containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
                     Row(
@@ -255,7 +253,7 @@ fun NotFoundScreen(
                 Button(
                     onClick = onBack,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BackboneBlue
+                        containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
                     Text("Go Back")

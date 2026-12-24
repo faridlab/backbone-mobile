@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 
 /**
  * Backbone Secondary Button
@@ -51,13 +50,13 @@ fun SecondaryButton(
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
-            contentColor = BackboneBlue,
+            contentColor = MaterialTheme.colorScheme.primary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = BackboneBlue.copy(alpha = 0.38f)
+            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) BackboneBlue else BackboneBlue.copy(alpha = 0.12f)
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
         ),
         contentPadding = PaddingValues(
             horizontal = 24.dp,
@@ -97,7 +96,7 @@ fun SecondaryButton(
         colors = colors,
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) BackboneBlue else BackboneBlue.copy(alpha = 0.12f)
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
         ),
         contentPadding = PaddingValues(
             horizontal = 24.dp,
@@ -132,13 +131,13 @@ fun SecondaryButtonDestructive(
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
-            contentColor = ErrorRed,
+            contentColor = MaterialTheme.colorScheme.error,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = ErrorRed.copy(alpha = 0.38f)
+            disabledContentColor = MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) ErrorRed else ErrorRed.copy(alpha = 0.12f)
+            color = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
         ),
         contentPadding = PaddingValues(
             horizontal = 24.dp,
@@ -177,6 +176,3 @@ private fun RowScope.ButtonContent(
     )
     trailing?.invoke()
 }
-
-// Import color
-private val ErrorRed = Color(0xFFF44336)

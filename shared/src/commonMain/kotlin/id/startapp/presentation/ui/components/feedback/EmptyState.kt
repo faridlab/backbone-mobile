@@ -22,9 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
-import id.startapp.presentation.ui.theme.SurfaceGray300
 
 /**
  * Backbone Empty State
@@ -67,7 +65,7 @@ fun EmptyState(
             Icon(
                 imageVector = displayIcon,
                 contentDescription = null,
-                tint = SurfaceGray300,
+                tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(120.dp)
             )
 
@@ -94,7 +92,7 @@ fun EmptyState(
                 Button(
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BackboneBlue
+                        containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
                     Text(actionLabel)
@@ -131,7 +129,7 @@ fun EmptyListState(
         Icon(
             imageVector = Icons.Rounded.Inbox,
             contentDescription = null,
-            tint = SurfaceGray300,
+            tint = MaterialTheme.colorScheme.outline,
             modifier = Modifier.size(64.dp)
         )
 
@@ -146,7 +144,7 @@ fun EmptyListState(
             Button(
                 onClick = onAction,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BackboneBlue
+                    containerColor = MaterialTheme.colorScheme.primary
                 )
             ) {
                 Text(actionLabel)
@@ -199,7 +197,7 @@ fun SuccessEmptyState(
                 Button(
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BackboneBlue
+                        containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
                     Text(actionLabel)
