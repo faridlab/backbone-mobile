@@ -74,7 +74,7 @@ koin.get<ResourceRegistry>().registerBuckets(koin.get(), koin.get(), koin.get())
 
 ## Words and languages
 
-The text of the sign-in, Home, Account, list, detail and form screens comes from one table in
+The text of the intro, sign-in, Home, Account, list, detail and form screens comes from one table in
 `presentation/words/`, in English (`EnglishWords.kt`) and Indonesian (`IndonesianWords.kt`). The
 language is the person's saved choice, else the device's, else English.
 

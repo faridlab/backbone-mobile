@@ -64,5 +64,13 @@ class AppTab(
     val permission: String? = null,
 )
 
-/** One intro page. [title] and [body] are keys of the words table, or the text itself. */
-data class OnboardingPage(val title: String, val body: String)
+/**
+ * One intro page. [title] and [body] are keys of the words table, or the text itself.
+ *
+ * @property picture drawn above the title
+ */
+data class OnboardingPage(
+    val title: String,
+    val body: String,
+    val picture: (@Composable () -> Unit)? = null,
+)

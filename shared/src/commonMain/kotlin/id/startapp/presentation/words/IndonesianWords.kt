@@ -90,6 +90,11 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "main.offline" to
         "Anda sedang offline. Data yang tampil mungkin belum terbaru.",
 
+    "onboarding.next" to "Lanjut",
+    "onboarding.page" to "Halaman {page} dari {total}",
+    "onboarding.skip" to "Lewati",
+    "onboarding.start" to "Mulai",
+
     "resource.create" to "Buat",
     "resource.delete" to "Hapus",
     "resource.delete_question" to "Hapus data ini?",

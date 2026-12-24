@@ -120,9 +120,9 @@ class RootComponent(
         }
     }
 
-    private fun leaveOnboarding(seen: Boolean) {
+    private fun finishOnboarding() {
         scope.launch {
-            if (seen) dependencies.onboarding.markSeen()
+            dependencies.onboarding.markSeen()
             val next = if (dependencies.isSignedIn()) Config.Main else Config.Auth()
             if (stack.active.configuration == Config.Onboarding) navigation.replaceAll(next)
         }
@@ -134,8 +134,7 @@ class RootComponent(
             OnboardingComponent(
                 componentContext = childContext,
                 pages = dependencies.onboarding.pages,
-                finish = { leaveOnboarding(seen = true) },
-                passOver = { leaveOnboarding(seen = false) },
+                finish = ::finishOnboarding,
             ),
         )
         is Config.Auth -> Child.Auth(

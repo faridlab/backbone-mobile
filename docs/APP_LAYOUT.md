@@ -14,8 +14,22 @@ The root shows one of these at a time, each replacing the one before:
 The stack configurations are saved with the app's state, so they must never hold a password, a
 code or a token.
 
-There is no onboarding screen yet: `OnboardingScreen` passes the pages over without recording them
-as seen.
+## Intro pages
+
+The skeleton ships none. A product lists its own in `AppShell`:
+
+```kotlin
+AppShell(
+    onboarding = listOf(
+        OnboardingPage(title = "intro.welcome", body = "intro.welcome_body"),
+        OnboardingPage(title = "intro.offline", body = "intro.offline_body", picture = { OfflinePicture() }),
+    ),
+)
+```
+
+`title` and `body` are keys of the words table or the text itself; `picture` is any composable and
+may be left out. People swipe or press Next, and Back returns to the page before. Skip and the last
+page's button both record the pages as seen on this device and open sign-in.
 
 ## Tabs
 

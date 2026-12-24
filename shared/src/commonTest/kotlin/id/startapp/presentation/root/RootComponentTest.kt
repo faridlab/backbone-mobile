@@ -234,13 +234,10 @@ class RootComponentTest {
     }
 
     @Test
-    fun `passing over the intro pages records nothing`() = runTest {
-        val root = root(signedIn = false, pages = PAGES)
+    fun `finished intro pages stay away the next time the app starts`() = runTest {
+        root(signedIn = false, pages = PAGES).onboarding.finish()
 
-        root.onboarding.passOver()
-
-        assertIs<RootComponent.Child.Auth>(root.child)
-        assertNull(storage.getBoolean("onboarding_seen"))
+        assertIs<RootComponent.Child.Auth>(root(signedIn = false, pages = PAGES).child)
     }
 
     @Test

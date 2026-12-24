@@ -90,6 +90,11 @@ internal val englishWords: Map<String, String> = mapOf(
     "main.offline" to
         "You are offline. What you see may be out of date.",
 
+    "onboarding.next" to "Next",
+    "onboarding.page" to "Page {page} of {total}",
+    "onboarding.skip" to "Skip",
+    "onboarding.start" to "Get started",
+
     "resource.create" to "Create",
     "resource.delete" to "Delete",
     "resource.delete_question" to "Delete this record?",
