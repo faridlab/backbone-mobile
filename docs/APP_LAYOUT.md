@@ -8,11 +8,25 @@ The root shows one of these at a time, each replacing the one before:
 |---|---|---|
 | Splash | While the saved language and session are read | `presentation/root/App.kt` |
 | Onboarding | The product supplies pages, this device has not seen them, and nobody is signed in | `presentation/screens/onboarding/` |
-| Auth | Nobody is signed in; its own stack of screens, sign-in only so far | `presentation/screens/auth/` |
+| Auth | Nobody is signed in; its own stack of screens: sign-in, and what it leads to | `presentation/screens/auth/` |
 | Main | Somebody is signed in: the tabs | `presentation/screens/main/` |
 
 The stack configurations are saved with the app's state, so they must never hold a password, a
 code or a token.
+
+Login leads to these, as `AppShell.auth` says (`AuthOptions`). A screen that is switched off has
+no link and is not opened again from saved state.
+
+| Screens | Option | Default |
+|---|---|---|
+| Forgot password, then a new password with the emailed code | `passwordReset` | on |
+| Sign-up, then email verification with the emailed code | `register` | off |
+
+Switch `register` on only where the backend's sign-up policy allows registration; it refuses every
+registration until somebody sets that policy. `termsUrl` adds a link to the terms on the sign-up
+screen. The backend has no route to send a verification code again, and it answers an unverified
+address at sign-in like a wrong password, so Login offers "Enter a verification code" whenever
+sign-up is on.
 
 There is no onboarding screen yet: `OnboardingScreen` passes the pages over without recording them
 as seen.
@@ -40,7 +54,8 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs and the intro pages.
+`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages and which
+screens Login leads to.
 
 This gives a registered resource called `bucket` a tab of its own:
 

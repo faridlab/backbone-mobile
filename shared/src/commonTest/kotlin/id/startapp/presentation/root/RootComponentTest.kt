@@ -18,6 +18,7 @@ import id.startapp.presentation.screens.account.AccountIntent
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.auth.AuthComponent
 import id.startapp.presentation.screens.auth.AuthDependencies
+import id.startapp.presentation.shell.AuthOptions
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.main.MainComponent
 import id.startapp.presentation.screens.main.MainDependencies
@@ -75,7 +76,7 @@ class RootComponentTest {
                 isSignedIn = { signedIn },
                 appEvents = events.events,
                 onboarding = Onboarding(pages, storage),
-                auth = AuthDependencies { message ->
+                auth = authDependenciesOf { message ->
                     LoginViewModel(
                         LoginUseCase(repository),
                         CompleteMfaLoginUseCase(repository),
@@ -256,3 +257,6 @@ class RootComponentTest {
         assertNull(home.openResource.value.child)
     }
 }
+
+private fun authDependenciesOf(loginViewModel: (message: String?) -> LoginViewModel) =
+    AuthDependencies(AuthOptions(), loginViewModel) { _, _ -> error("No test here opens a form") }

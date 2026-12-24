@@ -1,26 +1,14 @@
 package id.startapp.presentation.screens.login
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import id.startapp.presentation.screens.auth.AuthPage
+import id.startapp.presentation.screens.auth.LoginLinks
 import id.startapp.presentation.ui.components.button.LinkButton
 import id.startapp.presentation.ui.components.button.PrimaryButtonFullWidth
 import id.startapp.presentation.ui.components.input.AppTextField
@@ -28,36 +16,40 @@ import id.startapp.presentation.ui.components.input.PasswordField
 import id.startapp.presentation.words.LocalWords
 
 @Composable
-fun LoginScreen(viewModel: LoginViewModel) {
+fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks) {
     val state by viewModel.state.collectAsState()
     val onIntent = viewModel::onIntent
 
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val words = LocalWords.current
-            val title = if (state.step == LoginStep.Password) "login.title" else "login.two_factor_title"
-            Text(text = words(title), style = MaterialTheme.typography.headlineMedium)
-            state.message?.let {
-                Text(
-                    text = words(it),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+    val words = LocalWords.current
+    val title = if (state.step == LoginStep.Password) "login.title" else "login.two_factor_title"
+    AuthPage(title = words(title), message = state.message) {
+        state.notice?.let {
+            Text(
+                text = words(it),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        when (state.step) {
+            LoginStep.Password -> {
+                PasswordStep(state, onIntent)
+                Links(state, links)
             }
-            when (state.step) {
-                LoginStep.Password -> PasswordStep(state, onIntent)
-                LoginStep.Code -> CodeStep(state, onIntent)
-            }
+            LoginStep.Code -> CodeStep(state, onIntent)
+        }
+    }
+}
+
+@Composable
+private fun Links(state: LoginState, links: LoginLinks) {
+    val words = LocalWords.current
+    listOf(
+        "auth.link.forgot" to links.forgotPassword,
+        "auth.link.register" to links.register,
+        "auth.link.verify" to links.verifyEmail,
+    ).forEach { (key, open) ->
+        if (open != null) {
+            LinkButton(text = words(key), onClick = { open(state.email) }, enabled = !state.isSubmitting)
         }
     }
 }

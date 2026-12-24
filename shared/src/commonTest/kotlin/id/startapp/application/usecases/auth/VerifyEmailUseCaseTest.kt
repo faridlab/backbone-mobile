@@ -85,4 +85,12 @@ class VerifyEmailUseCaseTest {
         assertIs<Result.Error>(result)
         assertIs<NetworkError.ServerError>(result.error)
     }
+
+    @Test
+    fun aBlankEmailIsRefusedWithoutARequest() = runTest {
+        val error = assertIs<NetworkError.ValidationError>(assertIs<Result.Error>(useCase(" ", "123456")).error)
+
+        assertEquals("error.email_required", error.errors["email"])
+        assertEquals(0, fakeRepo.verifyEmailCallCount)
+    }
 }

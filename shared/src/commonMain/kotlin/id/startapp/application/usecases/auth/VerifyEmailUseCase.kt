@@ -25,6 +25,10 @@ class VerifyEmailUseCase(
         email: String,
         verificationToken: String
     ): Result<VerifyEmailResult> {
+        if (email.isBlank()) {
+            return Result.Error(NetworkError.ValidationError(mapOf("email" to "error.email_required")))
+        }
+
         if (verificationToken.length != 6 || !verificationToken.all { it.isDigit() }) {
             return Result.Error(
                 NetworkError.ValidationError(mapOf("otp" to "error.code_six_digits"))

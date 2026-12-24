@@ -17,11 +17,13 @@ private const val BUILT_IN_TABS = 2
  *
  * @property tabs shown between Home and Account, in this order
  * @property onboarding intro pages shown once per device; none means no onboarding
+ * @property auth which screens Login leads to
  */
 class AppShell(
     val brand: Brand = Brand(),
     val tabs: List<AppTab> = emptyList(),
     val onboarding: List<OnboardingPage> = emptyList(),
+    val auth: AuthOptions = AuthOptions(),
 ) {
     init {
         val room = MAX_TABS - BUILT_IN_TABS
@@ -34,6 +36,18 @@ class AppShell(
         }
     }
 }
+
+/**
+ * @property register offers sign-up and email verification. Switch it on only where the backend's
+ * sign-up policy allows registration, which it does not until somebody sets it.
+ * @property passwordReset offers "Forgot password"
+ * @property termsUrl the terms a person accepts by signing up, linked from the sign-up screen
+ */
+class AuthOptions(
+    val register: Boolean = false,
+    val passwordReset: Boolean = true,
+    val termsUrl: String? = null,
+)
 
 /**
  * @property name shown while the app starts

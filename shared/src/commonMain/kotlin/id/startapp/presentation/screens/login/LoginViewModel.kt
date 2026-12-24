@@ -7,14 +7,13 @@ import id.startapp.domain.auth.entity.SecondFactor
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.network.parseApiErrorBody
-import id.startapp.presentation.util.kindSentence
+import id.startapp.presentation.screens.auth.formMessage
 import id.startapp.presentation.util.sentence
 import id.startapp.presentation.viewmodel.BaseViewModel
 import id.startapp.presentation.viewmodel.UiEffect
 import id.startapp.presentation.viewmodel.UiIntent
 import id.startapp.presentation.viewmodel.UiState
 import id.startapp.presentation.words.Phrase
-import id.startapp.presentation.words.durationPhrase
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,6 +32,8 @@ data class LoginState(
     val codeError: String? = null,
     /** A message that belongs to no field. */
     val message: Phrase? = null,
+    /** What was just done elsewhere, such as a password reset. */
+    val notice: Phrase? = null,
     val isSubmitting: Boolean = false,
     val isSignedIn: Boolean = false,
 ) : UiState {
@@ -82,6 +83,14 @@ class LoginViewModel(
 
     override fun initialState() = LoginState()
 
+    /** Fills in the email and says what was just done, for someone coming from another screen. */
+    fun welcome(email: String, notice: String?) {
+        if (notice == null) return
+        setState {
+            copy(email = email, password = "", message = null, passwordError = null, notice = Phrase(notice))
+        }
+    }
+
     override fun handleIntent(intent: LoginIntent) {
         if (currentState.isSubmitting) return
         when (intent) {
@@ -99,7 +108,7 @@ class LoginViewModel(
     private fun submit() {
         val token = mfaToken
         setState {
-            copy(isSubmitting = true, emailError = null, passwordError = null, codeError = null, message = null)
+            copy(isSubmitting = true, emailError = null, passwordError = null, codeError = null, message = null, notice = null)
         }
         viewModelScope.launch(context) {
             if (token == null) submitPassword() else submitCode(token)
@@ -162,7 +171,7 @@ class LoginViewModel(
                     copy(message = Phrase(reason ?: "login.wrong_credentials"))
                 }
             is NetworkError.Forbidden -> setState { copy(message = refusal(error)) }
-            else -> setState { copy(message = general(error)) }
+            else -> setState { copy(message = error.formMessage()) }
         }
     }
 
@@ -178,20 +187,13 @@ class LoginViewModel(
                     message = Phrase(reason?.takeIf { it == SERVER_WRONG_CREDENTIALS } ?: "login.step_expired")
                 )
             }
-            else -> setState { copy(message = general(error)) }
+            else -> setState { copy(message = error.formMessage()) }
         }
     }
 
     private fun refusal(error: NetworkError.Forbidden): Phrase {
         val body = parseApiErrorBody(error.errorBody)
         if (body?.code == ENROLMENT_REQUIRED_CODE) return Phrase("login.enrolment_required")
-        return body?.sentence?.let { Phrase(it) } ?: general(error)
-    }
-
-    private fun general(error: NetworkError): Phrase = when {
-        error !is NetworkError.TooManyRequests -> error.kindSentence()
-        // One second is what the error reader fills in when the server names no wait.
-        error.retryAfterSeconds <= 1 -> error.sentence()
-        else -> Phrase("login.throttled", mapOf("duration" to durationPhrase(error.retryAfterSeconds.toLong())))
+        return error.formMessage()
     }
 }
