@@ -37,9 +37,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import id.startapp.domain.auth.entity.User
 import id.startapp.presentation.appearance.ThemeMode
+import id.startapp.presentation.navigation.backGestureAnimation
 import id.startapp.presentation.shell.AboutLink
 import id.startapp.presentation.ui.components.button.TertiaryButton
 import id.startapp.presentation.ui.components.navigation.BackboneTopBar
@@ -54,8 +54,10 @@ private val CONTENT_MAX_WIDTH = 420.dp
 /** @param isOnline whether a sync can reach the server now */
 @Composable
 fun AccountScreen(component: AccountComponent, isOnline: Boolean) {
-    val stack by component.stack.subscribeAsState()
-    Children(stack = stack) { created ->
+    Children(
+        stack = component.stack,
+        animation = backGestureAnimation(component.backHandler, component::close),
+    ) { created ->
         when (val child = created.instance) {
             AccountComponent.Child.Overview -> Overview(component, isOnline)
             is AccountComponent.Child.Section -> child.content.Content()
@@ -78,22 +80,25 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth()) {
-                Profile(component, main.user)
-                Security(component, state)
+                if (main.isGuest) {
+                    SignInCard(component::signIn)
+                } else {
+                    Profile(component, main.user)
+                    Security(component, state)
+                }
                 if (shell.account.showAppearance) AppearanceChoice(component)
                 if (shell.account.showLanguage) LanguageChoice(component)
-                Sync(component.sync, isOnline)
+                if (!main.isGuest) Sync(component.sync, isOnline)
                 main.settings.forEach { section ->
                     Heading(words(section.title))
                     section.items.forEach { item -> Row(words(item.label), onClick = { component.open(item.id) }) }
                 }
                 About(shell.brand.name, component.dependencies.version, shell.account.aboutLinks)
-                TertiaryButton(
-                    text = words("account.sign_out"),
-                    onClick = { component.viewModel.onIntent(AccountIntent.SignOut) },
-                    enabled = !state.isSigningOut,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                )
+                if (!main.isGuest) {
+                    SignOutButton(enabled = !state.isSigningOut) {
+                        component.viewModel.onIntent(AccountIntent.SignOut)
+                    }
+                }
             }
         }
     }

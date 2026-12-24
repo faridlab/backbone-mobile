@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,9 +26,18 @@ import androidx.compose.ui.unit.dp
 import id.startapp.presentation.words.LocalWords
 import id.startapp.presentation.words.Phrase
 
-/** The frame of a sign-in screen: a centred column with a title and, after a refusal, its reason. */
+/**
+ * The frame of a sign-in screen: a centred column with a title and, after a refusal, its reason.
+ *
+ * @param onClose leaves sign-in; null where there is nothing to go back to
+ */
 @Composable
-internal fun AuthPage(title: String, message: Phrase?, content: @Composable () -> Unit) {
+internal fun AuthPage(
+    title: String,
+    message: Phrase?,
+    onClose: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
         contentAlignment = Alignment.Center,
@@ -50,6 +63,11 @@ internal fun AuthPage(title: String, message: Phrase?, content: @Composable () -
                 )
             }
             content()
+        }
+        if (onClose != null) {
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart)) {
+                Icon(Icons.Default.Close, contentDescription = LocalWords.current("common.close"))
+            }
         }
     }
 }

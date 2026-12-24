@@ -57,7 +57,7 @@ class RootComponentTest {
 
     private val resources = HomeResources(
         entries = listOf(HomeEntry("todos", "Todos", "todo:read")),
-        opener = ScreenOpener { _, resourceId, _, onClose ->
+        opener = ScreenOpener { _, resourceId, _, onClose, _ ->
             opened += resourceId
             close = onClose
             object : ScreenContent {
@@ -70,6 +70,7 @@ class RootComponentTest {
     private val online = MutableStateFlow(true)
     private val lifecycle = LifecycleRegistry()
     private var syncRequests = 0
+    private var endedSessions = 0
 
     private val storage = FakeKeyValueStorage()
 
@@ -109,6 +110,7 @@ class RootComponentTest {
                 ),
                 isOnline = online,
                 requestSync = { syncRequests++ },
+                onSessionEnded = { endedSessions++ },
             ),
             words = Words(FakeKeyValueStorage()),
             appearance = appearance,
@@ -206,6 +208,7 @@ class RootComponentTest {
         events.tryEmit(AppEvent.SessionExpired)
 
         assertEquals(Phrase("session.expired"), root.login.currentState.message)
+        assertEquals(1, endedSessions)
     }
 
     @Test
@@ -215,6 +218,7 @@ class RootComponentTest {
         root.signOut()
 
         assertNull(root.login.currentState.message)
+        assertEquals(1, endedSessions)
     }
 
     @Test

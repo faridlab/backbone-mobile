@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 private val TODOS = HomeEntry("todos", "Todos", "todo:read")
 private val USERS = HomeEntry("users", "Users", "user:read")
 
-private val NO_SCREEN = ScreenOpener { _, _, _, _ -> error("not opened in this test") }
+private val NO_SCREEN = ScreenOpener { _, _, _, _, _ -> error("not opened in this test") }
 private val TODO_TAB = AppTab("todos", "Todos", Icons.Default.Home, NO_SCREEN, permission = "todo:read")
 private val OPEN_TAB = AppTab("news", "News", Icons.Default.Home, NO_SCREEN)
 

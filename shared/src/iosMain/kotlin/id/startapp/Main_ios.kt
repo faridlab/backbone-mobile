@@ -1,8 +1,15 @@
+@file:OptIn(ExperimentalDecomposeApi::class)
+
 package id.startapp
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.PredictiveBackGestureOverlay
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.ApplicationLifecycle
 import id.startapp.infrastructure.di.initKoin
 import id.startapp.infrastructure.monitoring.Analytics
@@ -57,9 +64,23 @@ private fun startServices() {
 fun MainViewController(): UIViewController {
     // Created outside the composition, so recomposition keeps the same navigation state.
     // It follows the application's foreground and background transitions.
-    val root = createRootComponent(DefaultComponentContext(lifecycle = ApplicationLifecycle()))
+    // iOS has no back button, so the swipe from the leading edge is what feeds this dispatcher.
+    val back = BackDispatcher()
+    val root = createRootComponent(
+        DefaultComponentContext(lifecycle = ApplicationLifecycle(), backHandler = back),
+    )
 
-    return ComposeUIViewController { App(root) }
+    return ComposeUIViewController {
+        PredictiveBackGestureOverlay(
+            backDispatcher = back,
+            // The screens move with the finger, which shows the gesture without an icon.
+            backIcon = null,
+            modifier = Modifier.fillMaxSize(),
+            endEdgeEnabled = false,
+        ) {
+            App(root)
+        }
+    }
 }
 
 /**

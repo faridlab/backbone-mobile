@@ -8,8 +8,8 @@ The root shows one of these at a time, each replacing the one before:
 |---|---|---|
 | Splash | While the saved language and session are read | `presentation/root/App.kt` |
 | Onboarding | The product supplies pages, this device has not seen them, and nobody is signed in | `presentation/screens/onboarding/` |
-| Auth | Nobody is signed in; its own stack of screens: sign-in, and what it leads to | `presentation/screens/auth/` |
-| Main | Somebody is signed in: the tabs | `presentation/screens/main/` |
+| Auth | Nobody is signed in and sign-in comes first; its own stack of screens: sign-in, and what it leads to | `presentation/screens/auth/` |
+| Main | Somebody is signed in, or guests are let in: the tabs, and full screens above them | `presentation/screens/main/` |
 
 The stack configurations are saved with the app's state, so they must never hold a password, a
 code or a token.
@@ -29,7 +29,8 @@ AppShell(
 
 `title` and `body` are keys of the words table or the text itself; `picture` is any composable and
 may be left out. People swipe or press Next, and Back returns to the page before. Skip and the last
-page's button both record the pages as seen on this device and open sign-in.
+page's button both record the pages as seen on this device and open sign-in, or the tabs where guests
+are let in.
 
 ## Sign-in screens
 
@@ -62,11 +63,14 @@ tabs; a third stops the app at startup with a message. Home lists every register
 read, so anything else is reached from there.
 
 - Each tab keeps its screens, and an open record, while another shows and after the process is
-  killed. The tabs stay on screen over an open record.
+  killed. The tabs stay on screen over a record opened in a tab; a full screen covers them.
 - From 600dp width the bottom bar is a rail at the side.
-- Android back closes what is open in the tab, then returns to Home, then leaves the app. iOS has
-  the back buttons of the top bars only. A tab that shows a resource has such a button on its list,
-  which returns to Home.
+- Back closes the top full screen, then what is open in the tab, then returns to Home, then leaves
+  the app. That is the back button and gesture on Android and a swipe from the leading edge on iOS.
+  A tab that shows a resource also has a back button on its list, which returns to Home.
+- The back gesture drags the top screen of a stack away. A screen with back handling of its own, such
+  as a record or a form, keeps that handling; inside a resource the gesture asks before it drops
+  unsaved input. Changing tabs and closing a record opened from the Home list are not dragged.
 - A banner shows while the device is offline.
 - Account is a list: the profile, appearance, language, sync, the product's sections, about and
   signing out. A screen opened from it stays open like any other tab's.
@@ -129,6 +133,70 @@ and in Koin a later definition replaces an earlier one. Do not add the definitio
 
 `AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages, the
 inbox switch, which screens Login leads to and what Account shows of the product's.
+
+## Home tab
+
+Home lists the registered resources. `AppShell(home = opener)` puts the product's own screens there
+instead; the opener gets the id `home`, and its `onClose` does nothing.
+
+## Badges
+
+`AppTab(badge = flow)` shows the flow's number on the tab while it is above zero. A number about
+somebody's data has to return to zero when their session ends; the skeleton cannot know what a
+product counts, so the product does it in `onSessionEnded`.
+
+## Full screens
+
+A full screen covers the tabs and the bar or rail, for what should own the window: one record with its
+own action bar, a payment, a wizard. A product names them, and any screen opens one:
+
+```kotlin
+AppShell(covers = mapOf("detail" to detailOpener))
+
+navigator.cover("detail", id) // from inside any screen
+```
+
+Every `ScreenOpener` gets the `AppNavigator`: `cover`, `closeCover`, `selectTab` (by a product tab's
+id or one of `TabIds`) and the session gate below. A full screen's `onClose` closes that screen. Full
+screens stack, one that is open already comes to the top instead of opening twice, and they are saved
+with the app's state by name and id, so the id must hold nothing secret.
+
+## Guests
+
+```kotlin
+AppShell(
+    access = Access.Guest,
+    onPendingAction = { pending, navigator -> if (pending.name == "save") save(pending.args.getValue("id")) },
+)
+```
+
+The default, `Access.SignInFirst`, shows nothing before sign-in. With `Access.Guest`:
+
+- The tabs show with or without a session. A guest has no permissions, so whatever asks for one is
+  hidden, and so is the inbox. Account offers sign-in in place of the profile, security, sync and
+  signing out, and of the product's settings only those with `showToGuest`.
+- A screen asks for a session through its navigator. `navigator.withSession(PendingAction("save",
+  mapOf("id" to id)))` hands the request to `onPendingAction` at once when somebody is signed in.
+  Otherwise sign-in opens over the current screen, and the request runs once after signing in.
+  Closing sign-in drops it. `navigator.signIn()` only signs in, and `navigator.isSignedIn` says
+  whether there is a session.
+- The request is saved with the app's state, so it survives the process being killed while the person
+  types a password. Put ids and choices in it, never a password or a token.
+- A session that ends, by expiry or by signing out, leaves the person on the same tab and full screens
+  and removes what signing out removes. The screens are built again, so records open inside a tab and
+  typed input are gone. A tab the guest may not see gives way to Home. After an expiry the app says so
+  once.
+- Sync is asked for only while there is a session, and the periodic background sync does nothing
+  without one.
+- `AppShell(onSessionEnded = { badges.clear() })` is where a product forgets what it holds about the
+  person in memory, in a singleton for instance. It runs on sign-out and when a session expires, in
+  both access modes, before the screens are built again and before anybody else can sign in. It also
+  runs at a start that finds the session ended while the app was closed.
+- Data a guest keeps in the local database does not survive signing in: the first sign-in clears the
+  database, as it does for any user other than the one whose data it holds. A screen open to guests
+  has to watch `isSignedIn` for what it shows about the person.
+
+iOS does not restore saved state yet, so there a killed process starts afresh.
 
 ## Notification inbox
 

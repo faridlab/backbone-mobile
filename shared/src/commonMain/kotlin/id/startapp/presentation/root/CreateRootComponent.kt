@@ -2,6 +2,7 @@ package id.startapp.presentation.root
 
 import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.ComponentContext
+import id.startapp.application.usecases.auth.LogoutUseCase
 import id.startapp.domain.auth.repository.AuthRepository
 import id.startapp.infrastructure.database.dao.ConflictDao
 import id.startapp.infrastructure.database.dao.SyncHistoryDao
@@ -24,6 +25,7 @@ import id.startapp.presentation.screens.inbox.InboxViewModel
 import id.startapp.presentation.screens.main.MainDependencies
 import id.startapp.presentation.screens.main.MainViewModel
 import id.startapp.presentation.screens.onboarding.Onboarding
+import id.startapp.presentation.shell.Access
 import id.startapp.presentation.shell.AppShell
 import kotlinx.coroutines.flow.map
 import org.koin.core.Koin
@@ -54,8 +56,16 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
             main = mainDependencies(koin, shell),
             isOnline = koin.get<ConnectivityMonitor>().status.map { it != ConnectivityStatus.OFFLINE },
             requestSync = BackgroundSyncManager::requestImmediateSync,
+            guest = guestAccess(koin, shell),
+            onSessionEnded = shell.onSessionEnded,
         ),
     )
+}
+
+private fun guestAccess(koin: Koin, shell: AppShell): GuestAccess? {
+    if (shell.access != Access.Guest) return null
+    val logout = koin.get<LogoutUseCase>()
+    return GuestAccess(clearUserData = { logout() }, storage = koin.get())
 }
 
 private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
@@ -64,13 +74,23 @@ private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
     return MainDependencies(
         home = resources,
         tabs = shell.tabs,
+        homeScreen = shell.home,
+        covers = shell.covers,
+        auth = authDependencies(koin),
+        onPendingAction = shell.onPendingAction,
         inboxViewModel = if (shell.inbox) {
             { InboxViewModel(koin.get()) }
         } else {
             null
         },
         viewModel = {
-            MainViewModel(resources.entries, shell.tabs, koin.get(), allSettings = shell.account.settings)
+            MainViewModel(
+                resources.entries,
+                shell.tabs,
+                koin.get(),
+                allSettings = shell.account.settings,
+                loadsAtStart = shell.access == Access.SignInFirst,
+            )
         },
         accountViewModel = {
             AccountViewModel(

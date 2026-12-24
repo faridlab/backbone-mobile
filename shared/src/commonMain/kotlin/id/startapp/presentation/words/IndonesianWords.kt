@@ -118,6 +118,8 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "inbox.title" to "Notifikasi",
     "inbox.unavailable" to "Layanan ini tidak memiliki kotak notifikasi.",
     "inbox.unread" to "Belum dibaca",
+    "tabs.badge_count.one" to "{count} baru",
+    "tabs.badge_count.other" to "{count} baru",
     "inbox.unread_count.one" to "{count} notifikasi belum dibaca",
     "inbox.unread_count.other" to "{count} notifikasi belum dibaca",
 
@@ -172,6 +174,8 @@ internal val indonesianWords: Map<String, String> = mapOf(
 
     // Account: profile and settings
     "account.profile_unavailable" to "Detail profil belum bisa ditampilkan.",
+    "account.guest_title" to "Anda belum masuk",
+    "account.guest_body" to "Masuk untuk melihat akun Anda.",
     "account.signed_in" to "Sudah masuk",
     "settings.about" to "Tentang",
     "settings.about.link_failed" to "Tautan tidak bisa dibuka.",

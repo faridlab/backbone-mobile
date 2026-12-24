@@ -7,6 +7,7 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
+import id.startapp.presentation.navigation.AppNavigator
 import id.startapp.presentation.screens.main.MainViewModel
 import kotlinx.serialization.builtins.serializer
 
@@ -15,6 +16,7 @@ class HomeComponent(
     componentContext: ComponentContext,
     val viewModel: MainViewModel,
     private val resources: HomeResources,
+    private val navigator: AppNavigator,
 ) : ComponentContext by componentContext {
 
     private val navigation = SlotNavigation<String>()
@@ -30,6 +32,7 @@ class HomeComponent(
             id = resourceId,
             permissions = { viewModel.currentState.permissions },
             onClose = ::close,
+            navigator = navigator,
         )
     }
 

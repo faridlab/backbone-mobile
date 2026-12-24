@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -28,10 +29,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,32 +48,46 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import id.startapp.presentation.navigation.backGestureAnimation
 import id.startapp.presentation.screens.account.AccountScreen
+import id.startapp.presentation.screens.auth.AuthScreen
 import id.startapp.presentation.screens.home.HomeScreen
 import id.startapp.presentation.screens.inbox.InboxScreen
 import id.startapp.presentation.ui.components.feedback.LoadingScreen
+import id.startapp.presentation.ui.layout.WindowWidthClass
 import id.startapp.presentation.words.LocalWords
-
-/** From this width the tabs are a rail at the side instead of a bar at the bottom. */
-private val RAIL_MIN_WIDTH = 600.dp
 
 private class TabItem(
     val config: MainComponent.Config,
     val label: String,
     val icon: ImageVector,
-    val unread: Long = 0,
+    val count: Long = 0,
+    /** The words that read [count] out. */
+    val countKey: String = "tabs.badge_count",
 )
+
+/** Keeps a message clear of the bottom bar. */
+private val NOTICE_ABOVE_BAR = 80.dp
 
 /** Above this the badge says only that there are more. */
 private const val BADGE_MAX = 99
 
-/** @param unread the inbox's badge; null leaves the inbox out */
-private fun tabItems(state: MainState, unread: Long?): List<TabItem> = buildList {
+/**
+ * @param badges what the product's tabs count, by tab id
+ * @param unread the inbox's badge; null leaves the inbox out
+ */
+private fun tabItems(state: MainState, badges: Map<String, Int>, unread: Long?): List<TabItem> = buildList {
     add(TabItem(MainComponent.Config.Home, "home.title", Icons.Default.Home))
-    state.tabs.forEach { add(TabItem(MainComponent.Config.Product(it.id), it.label, it.icon)) }
+    state.tabs.forEach {
+        val count = badges[it.id]?.toLong() ?: 0
+        add(TabItem(MainComponent.Config.Product(it.id), it.label, it.icon, count))
+    }
     if (unread != null) {
-        add(TabItem(MainComponent.Config.Inbox, "inbox.title", Icons.Default.Notifications, unread))
+        val inbox = MainComponent.Config.Inbox
+        add(TabItem(inbox, "inbox.title", Icons.Default.Notifications, unread, "inbox.unread_count"))
     }
     add(TabItem(MainComponent.Config.Account, "account.title", Icons.Default.Person))
 }
@@ -83,14 +104,49 @@ fun MainScreen(component: MainComponent) {
         LoadingScreen()
         return
     }
-    val unread = component.inbox?.let { inbox ->
+    val unread = component.inbox?.takeUnless { state.isGuest }?.let { inbox ->
         val inboxState by inbox.state.collectAsState()
         inboxState.unreadCount
     }
-    val items = tabItems(state, unread)
+    val badges by component.badges.collectAsState()
+    val items = tabItems(state, badges, unread)
     val selected = stack.active.configuration
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= RAIL_MIN_WIDTH) {
+    val covers by component.covers.subscribeAsState()
+    val isCovered = covers.active.configuration != MainComponent.Cover.None
+    Box(Modifier.fillMaxSize()) {
+        // Screen readers must not reach what a full screen hides.
+        val hidden = if (isCovered) Modifier.clearAndSetSemantics {} else Modifier
+        Tabs(component, items, selected, isOnline, hidden)
+        Covers(component, isOnline)
+        Notice(component, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun Notice(component: MainComponent, modifier: Modifier) {
+    val notice by component.notice.message.collectAsState()
+    val host = remember { SnackbarHostState() }
+    val words = LocalWords.current
+    LaunchedEffect(notice) {
+        notice?.let {
+            host.showSnackbar(words(it))
+            component.notice.shown()
+        }
+    }
+    SnackbarHost(host, modifier.safeDrawingPadding().padding(bottom = NOTICE_ABOVE_BAR))
+}
+
+@Composable
+private fun Tabs(
+    component: MainComponent,
+    items: List<TabItem>,
+    selected: MainComponent.Config,
+    isOnline: Boolean,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // A window wider than a phone held upright has the tabs as a rail at the side.
+        if (WindowWidthClass.of(maxWidth) != WindowWidthClass.Compact) {
             Row(Modifier.fillMaxSize()) {
                 Rail(items, selected, component::select)
                 val railSide = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
@@ -109,21 +165,47 @@ fun MainScreen(component: MainComponent) {
 
 @Composable
 private fun Tab(component: MainComponent, isOnline: Boolean, modifier: Modifier) {
+    BelowOfflineBanner(isOnline, modifier) {
+        Children(stack = component.stack) { created ->
+            when (val child = created.instance) {
+                is MainComponent.Child.Home -> HomeScreen(child.component)
+                is MainComponent.Child.ProductHome -> child.content.Content()
+                is MainComponent.Child.Product -> child.content.Content()
+                is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
+                is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
+                MainComponent.Child.Removed -> Unit
+            }
+        }
+    }
+}
+
+/** The full screens above the tabs; empty while there is none, which lets touches through. */
+@Composable
+private fun Covers(component: MainComponent, isOnline: Boolean) {
+    Children(
+        stack = component.covers,
+        modifier = Modifier.fillMaxSize(),
+        animation = backGestureAnimation(component.coverBackHandler, component::closeCover, stackAnimation(slide())),
+    ) { created ->
+        when (val child = created.instance) {
+            MainComponent.CoverChild.None -> Unit
+            is MainComponent.CoverChild.SignIn -> Surface(Modifier.fillMaxSize()) {
+                AuthScreen(child.component)
+            }
+            is MainComponent.CoverChild.Screen -> Surface(Modifier.fillMaxSize()) {
+                BelowOfflineBanner(isOnline) { child.content.Content() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BelowOfflineBanner(isOnline: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxSize()) {
         if (!isOnline) OfflineBanner()
         // The banner already keeps clear of the status bar.
         val below = if (isOnline) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars)
-        Box(Modifier.weight(1f).then(below)) {
-            Children(stack = component.stack) { created ->
-                when (val child = created.instance) {
-                    is MainComponent.Child.Home -> HomeScreen(child.component)
-                    is MainComponent.Child.Product -> child.content.Content()
-                    is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
-                    is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
-                    MainComponent.Child.Removed -> Unit
-                }
-            }
-        }
+        Box(Modifier.weight(1f).then(below)) { content() }
     }
 }
 
@@ -146,12 +228,12 @@ private fun OfflineBanner() {
 // The label names each item for screen readers; the icon adds only what its badge counts.
 @Composable
 private fun TabIcon(item: TabItem) {
-    if (item.unread == 0L) {
+    if (item.count <= 0L) {
         Icon(item.icon, contentDescription = null)
         return
     }
-    val spoken = LocalWords.current("inbox.unread_count", count = item.unread)
-    val shown = if (item.unread > BADGE_MAX) "$BADGE_MAX+" else item.unread.toString()
+    val spoken = LocalWords.current(item.countKey, count = item.count)
+    val shown = if (item.count > BADGE_MAX) "$BADGE_MAX+" else item.count.toString()
     // The spoken label has the number already.
     BadgedBox(badge = { Badge(Modifier.clearAndSetSemantics {}) { Text(shown) } }) {
         Icon(item.icon, contentDescription = spoken)

@@ -118,6 +118,8 @@ internal val englishWords: Map<String, String> = mapOf(
     "inbox.title" to "Inbox",
     "inbox.unavailable" to "This service has no notification inbox.",
     "inbox.unread" to "Unread",
+    "tabs.badge_count.one" to "{count} new",
+    "tabs.badge_count.other" to "{count} new",
     "inbox.unread_count.one" to "{count} unread notification",
     "inbox.unread_count.other" to "{count} unread notifications",
 
@@ -172,6 +174,8 @@ internal val englishWords: Map<String, String> = mapOf(
 
     // Account: profile and settings
     "account.profile_unavailable" to "Profile details are not available right now.",
+    "account.guest_title" to "You are not signed in",
+    "account.guest_body" to "Sign in to see your account.",
     "account.signed_in" to "Signed in",
     "settings.about" to "About",
     "settings.about.link_failed" to "The link could not be opened.",

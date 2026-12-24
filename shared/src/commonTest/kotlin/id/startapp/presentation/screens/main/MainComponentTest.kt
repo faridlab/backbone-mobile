@@ -30,6 +30,7 @@ import id.startapp.domain.auth.entity.UserRole
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.appearance.ThemeMode
+import id.startapp.presentation.navigation.TabIds
 import id.startapp.presentation.screens.account.AccountComponent
 import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.account.accountDependencies
@@ -58,6 +59,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 
@@ -69,7 +72,7 @@ private class NoteContent(val component: ResourceComponent<Note, NoteForm>) : Sc
     override fun Content() = Unit
 }
 
-private val openNotes = ScreenOpener { componentContext, _, _, onClose ->
+private val openNotes = ScreenOpener { componentContext, _, _, onClose, _ ->
     @Suppress("UNCHECKED_CAST")
     val resource = noteResource(NoteRepository(count = 2)) as Resource<Note, NoteForm>
     NoteContent(ResourceComponent(componentContext, resource, { true }, onClose, Dispatchers.Unconfined))
@@ -96,6 +99,10 @@ class MainComponentTest {
         inbox: FakeNotificationInbox? = null,
         shell: AppShell = this@MainComponentTest.shell,
         twoFactor: FakeTwoFactorSettings? = null,
+        badge: Flow<Int>? = null,
+        homeScreen: ScreenOpener? = null,
+        covers: Map<String, ScreenOpener> = mapOf("notes" to openNotes),
+        secondTab: Boolean = false,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -103,12 +110,15 @@ class MainComponentTest {
         val main: MainComponent
 
         init {
-            val tab = AppTab("notes", "Notes", Icons.Default.Home, openNotes, permission = "note:read")
-            val tabs = if (hasNotes) listOf(tab) else emptyList()
+            val tab = AppTab("notes", "Notes", Icons.Default.Home, openNotes, "note:read", badge)
+            val other = AppTab("other", "Other", Icons.Default.Home, openNotes)
+            val tabs = if (hasNotes) listOfNotNull(tab, other.takeIf { secondTab }) else emptyList()
             main = MainComponent(
                 componentContext = DefaultComponentContext(lifecycle, state, InstanceKeeperDispatcher(), back),
                 dependencies = MainDependencies(
                     home = HomeResources(opener = openNotes),
+                    homeScreen = homeScreen,
+                    covers = covers,
                     tabs = tabs,
                     viewModel = {
                         MainViewModel(
@@ -155,6 +165,13 @@ class MainComponentTest {
         /** The record screens of the tab that is showing. */
         val notes: ResourceComponent<Note, NoteForm>
             get() = (assertIs<Child.Product>(child).content as NoteContent).component
+
+        val cover get() = main.covers.value.active.configuration
+
+        /** The record screens of the full screen on top. */
+        val coverNotes: ResourceComponent<Note, NoteForm>
+            get() = (assertIs<MainComponent.CoverChild.Screen>(main.covers.value.active.instance).content as NoteContent)
+                .component
 
         val homeNotes: ResourceComponent<Note, NoteForm>?
             get() = (assertIs<Child.Home>(child).component.openResource.value.child?.instance as NoteContent?)
@@ -303,6 +320,125 @@ class MainComponentTest {
         val after = Host(before.savedState(), hasNotes = false)
 
         assertEquals(Config.Home, after.shown)
+    }
+
+    @Test
+    fun `a tab's badge follows what the product counts`() {
+        grant(listOf("*"))
+        val count = MutableStateFlow(2)
+        val host = Host(badge = count)
+        assertEquals(mapOf("notes" to 2), host.main.badges.value)
+
+        count.value = 0
+
+        assertEquals(mapOf("notes" to 0), host.main.badges.value)
+    }
+
+    @Test
+    fun `the product's own screens replace the list on the Home tab`() {
+        grant(listOf("*"))
+        val host = Host(homeScreen = openNotes)
+
+        assertIs<Child.ProductHome>(host.child)
+        host.main.select(Config.Account)
+        assertTrue(host.back.back())
+        assertIs<Child.ProductHome>(host.child)
+    }
+
+    @Test
+    fun `two product tabs each keep their open record`() {
+        grant(listOf("*"))
+        val host = Host(secondTab = true)
+        host.main.select(NOTES)
+        host.notes.openDetail("1")
+
+        host.main.select(Config.Product("other"))
+        host.main.select(NOTES)
+
+        assertEquals(2, host.notes.depth)
+    }
+
+    @Test
+    fun `back closes the top full screen before what is open in the tab`() {
+        grant(listOf("*"))
+        val host = Host()
+        host.main.select(NOTES)
+        host.notes.openDetail("1")
+        host.main.cover("notes", "a")
+        host.main.cover("notes", "b")
+        host.coverNotes.openDetail("0")
+
+        // The screen's own record, the screen, the one below it, the tab's record, then Home.
+        assertTrue(host.back.back())
+        assertEquals(MainComponent.Cover.Screen("notes", "b"), host.cover)
+        assertEquals(1, host.coverNotes.depth)
+        assertTrue(host.back.back())
+        assertEquals(MainComponent.Cover.Screen("notes", "a"), host.cover)
+        assertTrue(host.back.back())
+        assertEquals(MainComponent.Cover.None, host.cover)
+        assertEquals(2, host.notes.depth)
+        assertTrue(host.back.back())
+        assertEquals(1, host.notes.depth)
+        assertTrue(host.back.back())
+        assertEquals(Config.Home, host.shown)
+        assertFalse(host.back.back())
+    }
+
+    @Test
+    fun `a full screen opened again comes to the top instead of opening twice`() {
+        grant(listOf("*"))
+        val host = Host()
+        host.main.cover("notes", "a")
+        host.main.cover("notes", "b")
+
+        host.main.cover("notes", "a")
+
+        assertEquals(listOf("b", "a"), host.main.covers.value.items.drop(1).map {
+            (it.configuration as MainComponent.Cover.Screen).id
+        })
+        host.main.closeCover()
+        host.main.closeCover()
+        host.main.closeCover()
+        assertEquals(MainComponent.Cover.None, host.cover)
+    }
+
+    @Test
+    fun `selecting a tab closes the full screens`() {
+        grant(listOf("*"))
+        val host = Host()
+        host.main.cover("notes", "a")
+
+        host.main.selectTab(TabIds.ACCOUNT)
+
+        assertEquals(MainComponent.Cover.None, host.cover)
+        assertEquals(Config.Account, host.shown)
+        host.main.selectTab("notes")
+        assertEquals(NOTES, host.shown)
+    }
+
+    @Test
+    fun `selecting a tab the user may not see does nothing`() {
+        grant(emptyList())
+        val host = Host()
+
+        host.main.selectTab("notes")
+
+        assertEquals(Config.Home, host.shown)
+    }
+
+    @Test
+    fun `the full screens survive the process being killed and an update can remove one`() {
+        grant(listOf("*"))
+        val before = Host()
+        before.main.cover("notes", "a")
+        before.coverNotes.openDetail("1")
+        val saved = before.savedState()
+
+        val after = Host(saved)
+        assertEquals(MainComponent.Cover.Screen("notes", "a"), after.cover)
+        assertEquals(2, after.coverNotes.depth)
+
+        assertEquals(MainComponent.Cover.None, Host(saved, covers = emptyMap()).cover)
     }
 
     @Test

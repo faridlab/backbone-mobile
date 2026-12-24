@@ -18,7 +18,7 @@ import id.startapp.presentation.ui.components.input.PasswordField
 import id.startapp.presentation.words.LocalWords
 
 @Composable
-fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks) {
+fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks, onClose: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsState()
     val onIntent = viewModel::onIntent
 
@@ -29,7 +29,7 @@ fun LoginScreen(viewModel: LoginViewModel, links: LoginLinks) {
         LoginStep.SetUpTwoFactor -> "two_factor.title"
         LoginStep.BackupCodes -> "two_factor.codes_title"
     }
-    AuthPage(title = words(title), message = state.message) {
+    AuthPage(title = words(title), message = state.message, onClose = onClose) {
         state.notice?.let {
             Text(
                 text = words(it),

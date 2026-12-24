@@ -12,6 +12,7 @@ import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.statekeeper.SerializableContainer
+import id.startapp.presentation.navigation.popOnBack
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.shell.AppShell
@@ -52,6 +53,7 @@ class LoginLinks(
  * The screens of someone who is not signed in, with the navigation between them.
  *
  * @param message why sign-in is showing, as a key of the words table
+ * @param onCancel leaves sign-in without signing in; null where there is nothing to go back to
  */
 class AuthComponent(
     componentContext: ComponentContext,
@@ -59,6 +61,7 @@ class AuthComponent(
     private val dependencies: AuthDependencies,
     private val onSignedIn: () -> Unit,
     private val context: CoroutineContext,
+    val onCancel: (() -> Unit)? = null,
 ) : ComponentContext by componentContext {
 
     /** Saved with the app's state, so it must never hold a password, a code or a token. */
@@ -105,9 +108,17 @@ class AuthComponent(
         // A screen may have been switched off since the state was saved.
         restoreStack = { saved -> saved.consume(ListSerializer(Config.serializer()))?.filter(::isOffered) },
         initialStack = { listOf(Config.Login(message)) },
-        handleBackButton = true,
         childFactory = ::child,
     )
+
+    init {
+        backHandler.popOnBack(stack, ::back)
+    }
+
+    /** One step back towards Login. */
+    fun back() {
+        navigation.pop()
+    }
 
     private fun isOffered(config: Config): Boolean = when (config) {
         is Config.Login -> true
