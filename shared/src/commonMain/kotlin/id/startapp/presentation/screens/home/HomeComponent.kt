@@ -7,12 +7,13 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
+import id.startapp.presentation.screens.main.MainViewModel
 import kotlinx.serialization.builtins.serializer
 
 /** Home and, on top of it, the resource that is open. */
 class HomeComponent(
     componentContext: ComponentContext,
-    val viewModel: HomeViewModel,
+    val viewModel: MainViewModel,
     private val resources: HomeResources,
 ) : ComponentContext by componentContext {
 

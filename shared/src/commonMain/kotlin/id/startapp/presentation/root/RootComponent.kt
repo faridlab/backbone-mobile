@@ -7,27 +7,26 @@ import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.instancekeeper.getOrCreate
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.essenty.lifecycle.doOnStart
 import com.arkivanov.essenty.lifecycle.doOnStop
 import id.startapp.infrastructure.events.AppEvent
-import id.startapp.presentation.screens.home.HomeComponent
-import id.startapp.presentation.screens.home.HomeResources
-import id.startapp.presentation.screens.home.HomeViewModel
-import id.startapp.presentation.screens.login.LoginViewModel
+import id.startapp.presentation.screens.auth.AuthComponent
+import id.startapp.presentation.screens.auth.AuthDependencies
+import id.startapp.presentation.screens.main.MainComponent
+import id.startapp.presentation.screens.main.MainDependencies
+import id.startapp.presentation.screens.onboarding.Onboarding
+import id.startapp.presentation.screens.onboarding.OnboardingComponent
+import id.startapp.presentation.shell.Brand
+import id.startapp.presentation.util.scope
 import id.startapp.presentation.words.Words
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -37,22 +36,24 @@ private const val SESSION_EXPIRED_MESSAGE = "session.expired"
 class RootDependencies(
     val isSignedIn: suspend () -> Boolean,
     val appEvents: Flow<AppEvent>,
-    val loginViewModel: (message: String?) -> LoginViewModel,
-    val homeViewModel: () -> HomeViewModel,
-    val homeResources: HomeResources,
+    val onboarding: Onboarding,
+    val auth: AuthDependencies,
+    val main: MainDependencies,
     val isOnline: Flow<Boolean>,
     val requestSync: () -> Unit,
 )
 
 /**
- * Decides which screen shows: Splash while the stored session is looked up, then Login or Home.
- * A session that ends returns to Login.
+ * Decides which part of the app shows: Splash while the stored session is looked up, then the
+ * intro pages if this device has not seen them, then the sign-in screens or the signed-in tabs.
+ * A session that ends returns to sign-in.
  */
 class RootComponent(
     componentContext: ComponentContext,
     private val dependencies: RootDependencies,
     /** The words every screen shows; its saved language is read before leaving Splash. */
     val words: Words,
+    val brand: Brand = Brand(),
     private val context: CoroutineContext = Dispatchers.Main.immediate,
 ) : ComponentContext by componentContext {
 
@@ -62,19 +63,24 @@ class RootComponent(
         data object Splash : Config
 
         @Serializable
-        data class Login(val message: String? = null) : Config
+        data object Onboarding : Config
 
         @Serializable
-        data object Home : Config
+        data class Auth(val message: String? = null) : Config
+
+        @Serializable
+        data object Main : Config
     }
 
     sealed interface Child {
         data object Splash : Child
-        class Login(val viewModel: LoginViewModel) : Child
-        class Home(val component: HomeComponent) : Child
+        class Onboarding(val component: OnboardingComponent) : Child
+        class Auth(val component: AuthComponent) : Child
+        class Main(val component: MainComponent) : Child
     }
 
     private val navigation = StackNavigation<Config>()
+    private val scope: CoroutineScope = scope(context)
 
     val stack: Value<ChildStack<Config, Child>> = childStack(
         source = navigation,
@@ -84,73 +90,90 @@ class RootComponent(
     )
 
     init {
-        val scope = scopeOf(this)
         scope.launch {
             dependencies.appEvents.collect { event ->
-                if (event == AppEvent.SessionExpired && stack.active.configuration !is Config.Login) {
-                    navigation.replaceAll(Config.Login(SESSION_EXPIRED_MESSAGE))
+                val shown = stack.active.configuration
+                val canEnd = shown !is Config.Auth && shown != Config.Onboarding
+                if (event == AppEvent.SessionExpired && canEnd) {
+                    navigation.replaceAll(Config.Auth(SESSION_EXPIRED_MESSAGE))
                 }
             }
         }
-        // Also covers a restored Home whose session ended while the app was not running.
+        scope.launch { leaveSplash() }
+    }
+
+    // Also covers a restored Main whose session ended while the app was not running.
+    private suspend fun leaveSplash() {
+        // Before leaving Splash, so that no screen shows in another language first.
+        words.load()
+        val signedIn = dependencies.isSignedIn()
+        val needsOnboarding = dependencies.onboarding.isNeeded()
+        val current = stack.active.configuration
+        val isStarting = current == Config.Splash || current == Config.Onboarding
+        when {
+            current is Config.Auth -> Unit
+            isStarting && needsOnboarding -> navigation.replaceAll(Config.Onboarding)
+            !signedIn -> navigation.replaceAll(Config.Auth())
+            isStarting -> navigation.replaceAll(Config.Main)
+        }
+    }
+
+    private fun leaveOnboarding(seen: Boolean) {
         scope.launch {
-            // Before leaving Splash, so that no screen shows in another language first.
-            words.load()
-            val signedIn = dependencies.isSignedIn()
-            val current = stack.active.configuration
-            when {
-                current is Config.Login -> Unit
-                !signedIn -> navigation.replaceAll(Config.Login())
-                current is Config.Splash -> navigation.replaceAll(Config.Home)
-            }
+            if (seen) dependencies.onboarding.markSeen()
+            val next = if (dependencies.isSignedIn()) Config.Main else Config.Auth()
+            if (stack.active.configuration == Config.Onboarding) navigation.replaceAll(next)
         }
     }
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
         Config.Splash -> Child.Splash
-        is Config.Login -> loginChild(config, childContext)
-        Config.Home -> homeChild(childContext)
+        Config.Onboarding -> Child.Onboarding(
+            OnboardingComponent(
+                componentContext = childContext,
+                pages = dependencies.onboarding.pages,
+                finish = { leaveOnboarding(seen = true) },
+                passOver = { leaveOnboarding(seen = false) },
+            ),
+        )
+        is Config.Auth -> Child.Auth(
+            AuthComponent(
+                componentContext = childContext,
+                message = config.message,
+                dependencies = dependencies.auth,
+                onSignedIn = { navigation.replaceAll(Config.Main) },
+                context = context,
+            ),
+        )
+        Config.Main -> mainChild(childContext)
     }
 
-    private fun loginChild(config: Config.Login, childContext: ComponentContext): Child {
-        val viewModel = childContext.instanceKeeper.getOrCreate { dependencies.loginViewModel(config.message) }
-        scopeOf(childContext).launch {
-            viewModel.state.first { it.isSignedIn }
-            navigation.replaceAll(Config.Home)
-        }
-        return Child.Login(viewModel)
-    }
-
-    private fun homeChild(childContext: ComponentContext): Child {
-        val viewModel = childContext.instanceKeeper.getOrCreate { dependencies.homeViewModel() }
-        scopeOf(childContext).launch {
-            val signedOut = viewModel.state.first { it.isSignedOut }
-            navigation.replaceAll(Config.Login(signedOut.signOutProblem))
-        }
+    private fun mainChild(childContext: ComponentContext): Child {
         syncWhileInUse(childContext)
-        return Child.Home(HomeComponent(childContext, viewModel, dependencies.homeResources))
+        return Child.Main(
+            MainComponent(
+                componentContext = childContext,
+                dependencies = dependencies.main,
+                isOnline = dependencies.isOnline,
+                onSignedOut = { problem -> navigation.replaceAll(Config.Auth(problem)) },
+                context = context,
+            ),
+        )
     }
 
     /**
-     * Asks for a sync each time the app is in front with a connection. Home exists only with a
+     * Asks for a sync each time the app is in front with a connection. Main exists only with a
      * session, so this covers signing in, opening the app, returning to it and coming back online.
      */
-    private fun syncWhileInUse(home: ComponentContext) {
+    private fun syncWhileInUse(main: ComponentContext) {
         val isInFront = MutableStateFlow(false)
-        home.lifecycle.doOnStart { isInFront.value = true }
-        home.lifecycle.doOnStop { isInFront.value = false }
-        scopeOf(home).launch {
+        main.lifecycle.doOnStart { isInFront.value = true }
+        main.lifecycle.doOnStop { isInFront.value = false }
+        main.scope(context).launch {
             combine(isInFront, dependencies.isOnline) { inFront, online -> inFront && online }
                 .distinctUntilChanged()
                 .filter { it }
                 .collect { dependencies.requestSync() }
         }
-    }
-
-    /** A scope that ends with the component. */
-    private fun scopeOf(owner: ComponentContext): CoroutineScope {
-        val scope = CoroutineScope(context + Job())
-        owner.lifecycle.doOnDestroy { scope.cancel() }
-        return scope
     }
 }
