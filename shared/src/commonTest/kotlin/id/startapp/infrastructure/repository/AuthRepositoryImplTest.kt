@@ -8,6 +8,7 @@ import id.startapp.domain.auth.entity.User
 import id.startapp.domain.auth.entity.VerifyEmailResult
 import id.startapp.domain.types.NetworkError
 import id.startapp.domain.types.Result
+import id.startapp.infrastructure.crypto.FakeCrypto
 import id.startapp.infrastructure.network.DefaultTokenRefreshProvider
 import id.startapp.infrastructure.network.api.AuthApi
 import kotlinx.coroutines.test.runTest
@@ -138,7 +139,7 @@ class AuthRepositoryImplTest {
     @Test
     fun `logout clears profile cache`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
         assertNotNull(cache.get()) // cached
 
@@ -248,7 +249,7 @@ class AuthRepositoryImplTest {
     @Test
     fun `getCurrentUser returns cached profile when available`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
 
         val api = FakeAuthApiClientForRepo() // API should NOT be called
@@ -263,7 +264,7 @@ class AuthRepositoryImplTest {
     @Test
     fun `getCurrentUser fetches from API on cache miss and caches result`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         // No cached user
 
         val api = FakeAuthApiClientForRepo(getCurrentUserResult = Result.Success(testUser))
@@ -283,7 +284,7 @@ class AuthRepositoryImplTest {
     @Test
     fun `getCurrentUser falls back to stale cache on network error`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
 
         // Expire the cache by setting timestamp to 20 minutes ago
@@ -311,7 +312,7 @@ class AuthRepositoryImplTest {
             getCurrentUserResult = Result.Error(NetworkError.ConnectivityError())
         )
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         val (repo, _, _) = createRepo(apiClient = api, profileCache = cache)
 
         val result = repo.getCurrentUser()

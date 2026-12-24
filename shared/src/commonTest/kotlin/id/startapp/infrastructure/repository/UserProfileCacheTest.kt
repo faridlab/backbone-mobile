@@ -1,9 +1,11 @@
 package id.startapp.infrastructure.repository
 
 import id.startapp.domain.auth.entity.User
+import id.startapp.infrastructure.crypto.FakeCrypto
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -22,7 +24,7 @@ class UserProfileCacheTest {
     )
 
     private fun createCache(storage: FakeKeyValueStorage = FakeKeyValueStorage()): Pair<UserProfileCache, FakeKeyValueStorage> {
-        return UserProfileCache(storage = storage) to storage
+        return UserProfileCache(storage = storage, cipher = FakeCrypto().cipher()) to storage
     }
 
     // ========================
@@ -90,7 +92,7 @@ class UserProfileCacheTest {
     @Test
     fun `getStale returns user even after clear of timestamp`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
         // Remove only the timestamp to simulate expired state
         storage.remove("cached_user_profile_at")
@@ -117,7 +119,7 @@ class UserProfileCacheTest {
     @Test
     fun `get returns null when cache timestamp is expired`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
 
         // Manually set cached_at to 16 minutes ago (TTL is 15 min)
@@ -131,7 +133,7 @@ class UserProfileCacheTest {
     @Test
     fun `getStale returns user even when TTL is expired`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
 
         // Manually set cached_at to 16 minutes ago
@@ -148,7 +150,7 @@ class UserProfileCacheTest {
     @Test
     fun `get returns user when cache is fresh`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         cache.put(testUser)
 
         // Manually set cached_at to 5 minutes ago (within 15 min TTL)
@@ -167,7 +169,7 @@ class UserProfileCacheTest {
     @Test
     fun `get returns null for corrupted JSON and clears cache`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         // Write corrupted JSON
         storage.putString("cached_user_profile", "not valid json {{{")
         storage.putLong("cached_user_profile_at", kotlinx.datetime.Clock.System.now().toEpochMilliseconds())
@@ -181,9 +183,53 @@ class UserProfileCacheTest {
     @Test
     fun `getStale returns null for corrupted JSON and clears cache`() = runTest {
         val storage = FakeKeyValueStorage()
-        val cache = UserProfileCache(storage = storage)
+        val cache = UserProfileCache(storage = storage, cipher = FakeCrypto().cipher())
         storage.putString("cached_user_profile", "corrupted")
 
         assertNull(cache.getStale())
+    }
+
+    // ========================
+    // Encryption
+    // ========================
+
+    @Test
+    fun `the stored profile is not readable text`() = runTest {
+        val (cache, storage) = createCache()
+        cache.put(testUser)
+
+        val stored = assertNotNull(storage.getString("cached_user_profile"))
+        assertFalse("test@example.com" in stored, stored)
+    }
+
+    @Test
+    fun `nothing is stored when encryption fails`() = runTest {
+        val storage = FakeKeyValueStorage()
+        val crypto = FakeCrypto().apply { keyAvailable = false }
+        UserProfileCache(storage, crypto.cipher()).put(testUser)
+
+        assertNull(storage.getString("cached_user_profile"))
+        assertNull(storage.getLong("cached_user_profile_at"))
+    }
+
+    @Test
+    fun `a profile whose key is out of reach is kept until the key is back`() = runTest {
+        val crypto = FakeCrypto()
+        val cache = UserProfileCache(FakeKeyValueStorage(), crypto.cipher())
+        cache.put(testUser)
+
+        crypto.keyAvailable = false
+        assertNull(cache.get())
+
+        crypto.keyAvailable = true
+        assertEquals(testUser, cache.get())
+    }
+
+    @Test
+    fun `a profile stored before encryption was in use can still be read`() = runTest {
+        val (cache, storage) = createCache()
+        storage.putString("cached_user_profile", """{"id":"user-123","username":"testuser","email":"test@example.com"}""")
+
+        assertEquals("user-123", cache.getStale()?.id)
     }
 }

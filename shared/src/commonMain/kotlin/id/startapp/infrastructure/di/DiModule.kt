@@ -126,7 +126,7 @@ val networkModule = module {
 }
 
 val repositoryModule = module {
-    single { UserProfileCache(storage = get()) }
+    single { UserProfileCache(storage = get(), cipher = get()) }
 
     single<AuthRepository> {
         AuthRepositoryImpl(

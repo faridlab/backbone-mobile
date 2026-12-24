@@ -7,6 +7,8 @@ class FakeCrypto {
     /** Encrypted text that no key can decrypt. */
     var unreadable: String? = null
 
+    fun cipher() = RecordCipher(::encrypt, ::decrypt)
+
     fun encrypt(text: String): String = turn(text)
 
     fun decrypt(text: String): String {

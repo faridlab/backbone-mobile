@@ -3,7 +3,8 @@ package id.startapp.infrastructure.crypto
 import id.startapp.core.logging.AppLogger
 
 /**
- * Encrypts the record data kept in the local database: cached records, unsent changes and conflicts.
+ * Encrypts personal data kept on the device: cached records, unsent changes and conflicts in the local
+ * database, and the cached user profile.
  *
  * A failure to encrypt is never answered with readable text: [seal] throws, and nothing is stored.
  */
