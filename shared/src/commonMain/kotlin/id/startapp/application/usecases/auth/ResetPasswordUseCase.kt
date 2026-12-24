@@ -31,7 +31,7 @@ class ResetPasswordUseCase(
     ): Result<Unit> {
         if (token.length != 6 || !token.all { it.isDigit() }) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("token" to "Please enter a valid 6-digit code"))
+                NetworkError.ValidationError(mapOf("token" to "error.code_six_digits"))
             )
         }
 
@@ -40,14 +40,14 @@ class ResetPasswordUseCase(
         if (passwordResult is PasswordValidator.ValidationResult.Invalid) {
             return Result.Error(
                 NetworkError.ValidationError(
-                    mapOf("password" to PasswordValidator.getErrorMessage(passwordResult.errors))
+                    mapOf("password" to passwordResult.errors.first().key)
                 )
             )
         }
 
         if (newPassword != confirmPassword) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("confirmPassword" to "Passwords do not match"))
+                NetworkError.ValidationError(mapOf("confirmPassword" to "auth.error.password_mismatch"))
             )
         }
         return authRepository.resetPassword(email, token, newPassword, confirmPassword)

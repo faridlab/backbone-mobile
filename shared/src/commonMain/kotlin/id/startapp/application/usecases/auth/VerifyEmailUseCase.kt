@@ -27,7 +27,7 @@ class VerifyEmailUseCase(
     ): Result<VerifyEmailResult> {
         if (verificationToken.length != 6 || !verificationToken.all { it.isDigit() }) {
             return Result.Error(
-                NetworkError.ValidationError(mapOf("otp" to "Please enter a valid 6-digit code"))
+                NetworkError.ValidationError(mapOf("otp" to "error.code_six_digits"))
             )
         }
 
