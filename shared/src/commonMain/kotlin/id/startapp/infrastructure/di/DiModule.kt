@@ -108,7 +108,10 @@ val databaseModule = module {
             clearImages = RemoteImageCache::clear,
         )
     }
-    single { SyncWorker(cacheDao = get(), syncEngine = get()) }
+    single {
+        val koin = this
+        SyncWorker(cacheDao = get(), syncEngine = get()) { koin.get<AuthRepository>().isAuthenticated() }
+    }
     single { VersionTracker(cacheDao = get()) }
     single { BiometricAuthManager() }
     single { MediaCacheManager(mediaCacheDao = get(), keyValueStorage = get()) }

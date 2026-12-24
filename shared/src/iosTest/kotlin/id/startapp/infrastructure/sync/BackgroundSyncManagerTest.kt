@@ -20,7 +20,7 @@ class BackgroundSyncManagerTest {
 
     @BeforeTest
     fun setUp() {
-        startKoin { modules(module { single { SyncWorker(bed.cacheDao, bed.engine) } }) }
+        startKoin { modules(module { single { SyncWorker(bed.cacheDao, bed.engine) { true } } }) }
         BackgroundSyncManager.init()
     }
 

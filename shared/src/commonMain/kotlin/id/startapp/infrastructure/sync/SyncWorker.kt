@@ -16,16 +16,22 @@ import kotlinx.datetime.Clock
 class SyncWorker(
     private val cacheDao: CacheDao,
     private val syncEngine: SyncEngine? = null,
+    private val hasSession: suspend () -> Boolean,
 ) {
 
     /**
-     * Perform a single sync cycle.
+     * Perform a single sync cycle. Does nothing without a session: the platform runs this on a
+     * timer, also while nobody is signed in, and there is then nobody to send or read for.
      *
      * If [SyncEngine] is available, delegates to it for full
      * push + pull + conflict resolution. Otherwise, performs
      * basic cache cleanup.
      */
     suspend fun performSync(triggerType: String = "auto"): SyncResult {
+        if (!hasSession()) {
+            return SyncResult(updatedCount = 0, failedCount = 0, timestamp = Clock.System.now().toEpochMilliseconds())
+        }
+
         // Delegate to SyncEngine if available
         if (syncEngine != null) {
             return syncEngine.performFullSync(triggerType)
