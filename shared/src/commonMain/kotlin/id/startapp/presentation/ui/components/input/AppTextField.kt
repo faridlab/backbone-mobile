@@ -26,10 +26,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneShapes
-import id.startapp.presentation.ui.theme.ErrorRed
-import id.startapp.presentation.ui.theme.SurfaceGray300
 
 /**
  * Backbone App Text Field
@@ -145,7 +142,7 @@ fun AppTextField(
                 {
                     Text(
                         text = error ?: helperText ?: "",
-                        color = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -159,14 +156,14 @@ fun AppTextField(
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = if (isError) ErrorRed else BackboneBlue,
-                unfocusedBorderColor = if (isError) ErrorRed else SurfaceGray300,
-                disabledBorderColor = SurfaceGray300,
-                errorBorderColor = ErrorRed,
-                focusedLabelColor = if (isError) ErrorRed else BackboneBlue,
-                unfocusedLabelColor = if (isError) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                cursorColor = BackboneBlue,
-                errorCursorColor = ErrorRed
+                focusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                unfocusedLabelColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                cursorColor = MaterialTheme.colorScheme.primary,
+                errorCursorColor = MaterialTheme.colorScheme.error
             ),
             shape = RoundedCornerShape(BackboneShapes.InputRadius.dp)
         )
@@ -276,7 +273,7 @@ fun AppTextField(
                 {
                     Text(
                         text = error ?: helperText ?: "",
-                        color = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -290,14 +287,14 @@ fun AppTextField(
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = if (isError) ErrorRed else BackboneBlue,
-                unfocusedBorderColor = if (isError) ErrorRed else SurfaceGray300,
-                disabledBorderColor = SurfaceGray300,
-                errorBorderColor = ErrorRed,
-                focusedLabelColor = if (isError) ErrorRed else BackboneBlue,
-                unfocusedLabelColor = if (isError) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                cursorColor = BackboneBlue,
-                errorCursorColor = ErrorRed
+                focusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                unfocusedLabelColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                cursorColor = MaterialTheme.colorScheme.primary,
+                errorCursorColor = MaterialTheme.colorScheme.error
             ),
             shape = RoundedCornerShape(BackboneShapes.InputRadius.dp)
         )
@@ -362,7 +359,7 @@ private fun ExternalLabel(
     required: Boolean,
     isError: Boolean
 ) {
-    val labelColor = if (isError) ErrorRed else MaterialTheme.colorScheme.onSurface
+    val labelColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
 
     Text(
         text = if (required) "$text *" else text,

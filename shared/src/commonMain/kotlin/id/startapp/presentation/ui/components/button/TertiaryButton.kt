@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 
 /**
  * Backbone Tertiary Button
@@ -50,9 +49,9 @@ fun TertiaryButton(
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(
             containerColor = Color.Transparent,
-            contentColor = BackboneBlue,
+            contentColor = MaterialTheme.colorScheme.primary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = BackboneBlue.copy(alpha = 0.38f)
+            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
         ),
         contentPadding = ButtonDefaults.TextButtonContentPadding
     ) {
@@ -60,7 +59,7 @@ fun TertiaryButton(
             Icon(
                 imageVector = leading,
                 contentDescription = null,
-                tint = if (enabled) BackboneBlue else BackboneBlue.copy(alpha = 0.38f),
+                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
                 modifier = Modifier.height(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -99,9 +98,9 @@ fun TertiaryButton(
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(
             containerColor = Color.Transparent,
-            contentColor = BackboneBlue,
+            contentColor = MaterialTheme.colorScheme.primary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = BackboneBlue.copy(alpha = 0.38f)
+            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
         ),
         contentPadding = ButtonDefaults.TextButtonContentPadding
     ) {
@@ -111,7 +110,7 @@ fun TertiaryButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (enabled) BackboneBlue else BackboneBlue.copy(alpha = 0.38f)
+                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -147,9 +146,9 @@ fun LinkButton(
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(
             containerColor = Color.Transparent,
-            contentColor = BackboneBlue,
+            contentColor = MaterialTheme.colorScheme.primary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = BackboneBlue.copy(alpha = 0.38f)
+            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
         ),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
     ) {

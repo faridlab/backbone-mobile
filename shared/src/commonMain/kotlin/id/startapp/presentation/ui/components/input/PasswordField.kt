@@ -96,7 +96,7 @@ fun PasswordField(
                         Icons.Default.VisibilityOff
                     },
                     contentDescription = LocalWords.current(toggleKey(isPasswordVisible)),
-                    tint = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

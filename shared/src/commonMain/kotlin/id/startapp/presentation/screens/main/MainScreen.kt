@@ -119,7 +119,7 @@ private fun Tab(component: MainComponent, isOnline: Boolean, modifier: Modifier)
                     is MainComponent.Child.Home -> HomeScreen(child.component)
                     is MainComponent.Child.Product -> child.content.Content()
                     is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
-                    is MainComponent.Child.Account -> AccountScreen(child.component)
+                    is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
                     MainComponent.Child.Removed -> Unit
                 }
             }

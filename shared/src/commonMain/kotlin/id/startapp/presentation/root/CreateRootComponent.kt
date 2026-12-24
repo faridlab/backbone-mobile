@@ -3,12 +3,18 @@ package id.startapp.presentation.root
 import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.ComponentContext
 import id.startapp.domain.auth.repository.AuthRepository
+import id.startapp.infrastructure.database.dao.ConflictDao
+import id.startapp.infrastructure.database.dao.SyncHistoryDao
 import id.startapp.infrastructure.events.AppEventBus
 import id.startapp.infrastructure.network.ConnectivityMonitor
+import id.startapp.infrastructure.network.BuildConfig
 import id.startapp.infrastructure.network.ConnectivityStatus
 import id.startapp.infrastructure.sync.BackgroundSyncManager
+import id.startapp.infrastructure.sync.OutboxManager
 import id.startapp.infrastructure.sync.SyncStateHolder
+import id.startapp.presentation.screens.account.AccountDependencies
 import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.account.SyncViewModel
 import id.startapp.presentation.screens.auth.authDependencies
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.inbox.InboxViewModel
@@ -34,6 +40,7 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
     return RootComponent(
         componentContext = componentContext,
         words = koin.get(),
+        appearance = koin.get(),
         brand = shell.brand,
         dependencies = RootDependencies(
             isSignedIn = authRepository::isAuthenticated,
@@ -53,20 +60,40 @@ private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
     return MainDependencies(
         home = resources,
         tabs = shell.tabs,
-        viewModel = { MainViewModel(resources.entries, shell.tabs, koin.get()) },
         inboxViewModel = if (shell.inbox) {
             { InboxViewModel(koin.get()) }
         } else {
             null
+        },
+        viewModel = {
+            MainViewModel(resources.entries, shell.tabs, koin.get(), allSettings = shell.account.settings)
         },
         accountViewModel = {
             AccountViewModel(
                 logout = koin.get(),
                 pendingChanges = {
                     syncState.refreshCounts()
-                    syncState.state.value.pendingCount
+                    syncState.state.value.unsavedCount
                 },
             )
         },
+        account = accountDependencies(koin, shell),
     )
 }
+
+private fun accountDependencies(koin: Koin, shell: AppShell) = AccountDependencies(
+    shell = shell,
+    words = koin.get(),
+    appearance = koin.get(),
+    syncViewModel = {
+        SyncViewModel(
+            outbox = koin.get<OutboxManager>(),
+            conflicts = koin.get<ConflictDao>(),
+            history = koin.get<SyncHistoryDao>(),
+            syncState = koin.get<SyncStateHolder>().state,
+            events = koin.get<AppEventBus>().events,
+            requestSync = BackgroundSyncManager::requestImmediateSync,
+        )
+    },
+    version = BuildConfig.VERSION_NAME,
+)

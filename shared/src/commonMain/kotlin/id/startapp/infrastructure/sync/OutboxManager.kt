@@ -81,6 +81,12 @@ class OutboxManager(
      */
     fun getByStatus(status: String): List<OutboxEntry> = outboxDao.getByStatus(status)
 
+    /** How many entries have [status]. */
+    fun countByStatus(status: String): Long = outboxDao.countByStatus(status)
+
+    /** How many entries the server does not have yet: waiting, being sent or failed. */
+    fun countUnsent(): Long = outboxDao.countPending()
+
     /**
      * Mark an entry as syncing (in progress).
      */

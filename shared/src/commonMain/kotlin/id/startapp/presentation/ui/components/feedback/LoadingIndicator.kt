@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
 import id.startapp.presentation.ui.theme.BackboneDimensions
 
 /**
@@ -40,7 +39,7 @@ import id.startapp.presentation.ui.theme.BackboneDimensions
 @Composable
 fun LoadingIndicator(
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue,
+    color: Color = MaterialTheme.colorScheme.primary,
     strokeWidth: Dp = 4.dp
 ) {
     CircularProgressIndicator(
@@ -62,7 +61,7 @@ fun LoadingIndicator(
 @Composable
 fun LoadingIndicatorSmall(
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue
+    color: Color = MaterialTheme.colorScheme.primary
 ) {
     CircularProgressIndicator(
         modifier = modifier.size(24.dp),
@@ -84,7 +83,7 @@ fun LoadingIndicatorSmall(
 @Composable
 fun LinearLoadingIndicator(
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue,
+    color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = Color.Transparent
 ) {
     LinearProgressIndicator(
@@ -107,7 +106,7 @@ fun LinearLoadingIndicator(
 fun LoadingIndicatorWithLabel(
     label: String,
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue
+    color: Color = MaterialTheme.colorScheme.primary
 ) {
     Column(
         modifier = modifier,
@@ -136,7 +135,7 @@ fun LoadingIndicatorWithLabel(
 @Composable
 fun LoadingOverlay(
     modifier: Modifier = Modifier,
-    color: Color = BackboneBlue,
+    color: Color = MaterialTheme.colorScheme.primary,
     label: String? = null
 ) {
     Box(

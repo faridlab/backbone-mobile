@@ -93,6 +93,9 @@ data class SyncState(
 ) {
     val isOffline: Boolean get() = connectivity == ConnectivityStatus.OFFLINE
     val isOnline: Boolean get() = connectivity != ConnectivityStatus.OFFLINE
+
+    /** Changes that exist only on this device. Clearing the local data loses them. */
+    val unsavedCount: Long get() = pendingCount + conflictCount
     val hasPendingChanges: Boolean get() = pendingCount > 0
     val hasConflicts: Boolean get() = conflictCount > 0
 }

@@ -22,7 +22,21 @@ import id.startapp.presentation.resource.NoteRepository
 import id.startapp.presentation.resource.Resource
 import id.startapp.presentation.resource.ResourceComponent
 import id.startapp.presentation.resource.noteResource
+import id.startapp.domain.auth.entity.UserRole
+import id.startapp.infrastructure.repository.FakeKeyValueStorage
+import id.startapp.presentation.appearance.Appearance
+import id.startapp.presentation.appearance.ThemeMode
+import id.startapp.presentation.screens.account.AccountComponent
 import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.account.accountDependencies
+import id.startapp.presentation.shell.AccountContent
+import id.startapp.presentation.shell.AppShell
+import id.startapp.presentation.shell.ProfileRow
+import id.startapp.presentation.shell.SettingsItem
+import id.startapp.presentation.shell.SettingsSection
+import id.startapp.presentation.words.Language
+import id.startapp.presentation.words.Words
+import kotlinx.coroutines.test.runTest
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.ScreenContent
 import id.startapp.presentation.screens.home.ScreenOpener
@@ -61,12 +75,22 @@ class MainComponentTest {
 
     private val repository = FakeAuthRepository()
     private val problems = mutableListOf<String?>()
+    private val storage = FakeKeyValueStorage()
+
+    private val item = SettingsItem("help", "Help", openNotes, permission = "help:read")
+    private val shell = AppShell(
+        account = AccountContent(
+            profileRows = { user -> listOf(ProfileRow("Role", user.role.name)) },
+            settings = listOf(SettingsSection("Support", listOf(item))),
+        ),
+    )
 
     /** What a platform keeps for a component, so that a test can rebuild it the way a platform does. */
     private inner class Host(
         saved: SerializableContainer? = null,
         hasNotes: Boolean = true,
         inbox: FakeNotificationInbox? = null,
+        shell: AppShell = this@MainComponentTest.shell,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -87,12 +111,18 @@ class MainComponentTest {
                             tabs,
                             GetCurrentUserUseCase(repository),
                             Dispatchers.Unconfined,
+                            allSettings = shell.account.settings,
                         )
                     },
                     accountViewModel = {
                         AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
                     },
                     inboxViewModel = inbox?.let { { InboxViewModel(it, Dispatchers.Unconfined) } },
+                    account = accountDependencies(
+                        shell = shell,
+                        words = Words(storage),
+                        appearance = Appearance(storage),
+                    ),
                 ),
                 isOnline = flowOf(true),
                 onSignedOut = { problems += it },
@@ -106,6 +136,12 @@ class MainComponentTest {
             SerializableContainer.serializer(),
             Json.encodeToString(SerializableContainer.serializer(), state.save()),
         )
+
+        val account: AccountComponent
+            get() {
+                main.select(Config.Account)
+                return assertIs<Child.Account>(child).component
+            }
 
         val shown get() = main.stack.value.active.configuration
         val child get() = main.stack.value.active.instance
@@ -270,5 +306,69 @@ class MainComponentTest {
         val after = Host(before.savedState())
 
         assertEquals(Config.Home, after.shown)
+    }
+
+    private val AccountComponent.shownConfig get() = stack.value.active.configuration
+
+    @Test
+    fun `a settings screen stays open over another tab and back returns to the list`() {
+        grant(listOf("*"))
+        val host = Host()
+        host.account.open("help")
+        val opened = assertIs<AccountComponent.Child.Section>(host.account.stack.value.active.instance)
+
+        host.main.select(Config.Home)
+        assertSame(opened, host.account.stack.value.active.instance)
+
+        assertTrue(host.back.back())
+        assertEquals(AccountComponent.Config.Overview, host.account.shownConfig)
+        assertEquals(Config.Account, host.shown)
+        assertTrue(host.back.back())
+        assertEquals(Config.Home, host.shown)
+    }
+
+    @Test
+    fun `an open settings screen survives the process being killed`() {
+        grant(listOf("*"))
+        val before = Host()
+        before.account.open("help")
+
+        val after = Host(before.savedState())
+
+        assertEquals(Config.Account, after.shown)
+        assertEquals(AccountComponent.Config.Section("help"), after.account.shownConfig)
+    }
+
+    @Test
+    fun `a restored settings screen that was removed or is no longer permitted closes`() {
+        grant(listOf("*"))
+        val before = Host()
+        before.account.open("help")
+        val saved = before.savedState()
+
+        assertEquals(AccountComponent.Config.Overview, Host(saved, shell = AppShell()).account.shownConfig)
+        grant(emptyList())
+        assertEquals(AccountComponent.Config.Overview, Host(saved).account.shownConfig)
+    }
+
+    @Test
+    fun `the profile shows the rows the product makes from the user`() {
+        grant(listOf("*"))
+        val host = Host()
+        val user = User(id = "1", username = "me", email = "me@example.com", role = UserRole.ADMIN)
+
+        assertEquals(listOf(ProfileRow("Role", "ADMIN")), host.account.profileRows(user))
+    }
+
+    @Test
+    fun `appearance and language chosen on the tab are saved`() = runTest {
+        grant(listOf("*"))
+        val account = Host().account
+
+        account.chooseAppearance(ThemeMode.Dark)
+        account.chooseLanguage(Language.Indonesian)
+
+        assertEquals(ThemeMode.Dark, Appearance(storage).apply { load() }.choice.value)
+        assertEquals(Language.Indonesian, Words(storage).apply { load() }.choice.value)
     }
 }

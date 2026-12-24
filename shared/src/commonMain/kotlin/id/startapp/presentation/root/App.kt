@@ -1,5 +1,6 @@
 package id.startapp.presentation.root
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
+import id.startapp.presentation.appearance.SystemBarsAppearance
 import id.startapp.presentation.screens.auth.AuthScreen
 import id.startapp.presentation.screens.main.MainScreen
 import id.startapp.presentation.screens.onboarding.OnboardingScreen
@@ -27,11 +29,19 @@ import id.startapp.presentation.words.LocalWords
 /** The whole user interface, shared by every platform. */
 @Composable
 fun App(root: RootComponent) {
+    // Nothing is drawn until the saved appearance is read, so that no other colours flash first.
+    val mode = root.appearance.choice.collectAsState().value ?: return
+    val dark = mode.isDark(isSystemInDarkTheme())
+    SystemBarsAppearance(mode, dark)
     val choice by root.words.choice.collectAsState()
     val language = root.words.language(choice)
     val translator = remember(language) { root.words.translator(language) }
     CompositionLocalProvider(LocalWords provides translator) {
-        BackboneTheme(lightColors = root.brand.lightColors, darkColors = root.brand.darkColors) {
+        BackboneTheme(
+            darkTheme = dark,
+            lightColors = root.brand.lightColors,
+            darkColors = root.brand.darkColors,
+        ) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Children(stack = root.stack) { created ->
                     when (val child = created.instance) {

@@ -50,6 +50,7 @@ import id.startapp.infrastructure.sync.SyncEntityRegistry
 import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
+import id.startapp.presentation.appearance.Appearance
 import id.startapp.presentation.resource.ResourceRegistry
 import id.startapp.presentation.resource.toHomeResources
 import id.startapp.presentation.resource.todoResource
@@ -180,6 +181,7 @@ val presentationModule = module {
     // The skeleton's own layout; a product's module replaces this definition.
     single { AppShell() }
     single { Words(storage = get()) }
+    single { Appearance(storage = get()) }
 }
 
 /** Everything the app registers itself, on every platform. */

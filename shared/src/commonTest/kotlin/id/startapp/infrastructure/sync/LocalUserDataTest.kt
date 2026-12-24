@@ -42,6 +42,20 @@ class LocalUserDataTest {
     }
 
     @Test
+    fun `what clear would lose includes failed and conflicting changes`() {
+        bed.queue("pending")
+        bed.queue("failed")
+        bed.outbox.markFailed("failed", "refused")
+        bed.queue("conflicting")
+        bed.outbox.markConflict("conflicting")
+        bed.conflictDao.addConflict("c", SyncTestBed.ENTITY_TYPE, "1", "{}", "{}", 1, 2)
+
+        bed.stateHolder.refreshCounts()
+
+        assertEquals(3, bed.stateHolder.state.value.unsavedCount)
+    }
+
+    @Test
     fun `clear empties every table of the database`() = runTest {
         bed.cacheDao.put("notes:item:1", "{}", ttlMs = 60_000)
         bed.queue("pending")

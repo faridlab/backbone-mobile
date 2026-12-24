@@ -9,6 +9,8 @@ import id.startapp.infrastructure.database.dao.OutboxDao
 import id.startapp.infrastructure.database.dao.SyncHistoryDao
 import id.startapp.infrastructure.events.AppEventBus
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
+import id.startapp.presentation.screens.account.SyncViewModel
+import kotlinx.coroutines.Dispatchers
 
 /** The real sync classes over an in-memory database; only the server and key-value storage are fake. */
 class SyncTestBed {
@@ -24,10 +26,11 @@ class SyncTestBed {
     val cacheDao = CacheDao(cipher)
     val conflictDao = ConflictDao(cipher)
     val registry = SyncEntityRegistry()
-    private val eventBus = AppEventBus()
-    private val stateHolder = SyncStateHolder(createOnlineConnectivityMonitor(), outboxDao, conflictDao)
+    val eventBus = AppEventBus()
+    val stateHolder = SyncStateHolder(createOnlineConnectivityMonitor(), outboxDao, conflictDao)
     val outbox = OutboxManager(outboxDao, createOnlineConnectivityMonitor(), storage, eventBus, stateHolder)
-    val engine = SyncEngine(outbox, conflictDao, SyncHistoryDao(), registry, storage, stateHolder, eventBus)
+    val history = SyncHistoryDao()
+    val engine = SyncEngine(outbox, conflictDao, history, registry, storage, stateHolder, eventBus)
     val localUserData = LocalUserData(engine, registry, storage, stateHolder)
 
     fun close() = DatabaseManager.close()
@@ -79,3 +82,14 @@ class FakeSyncHandler(
         return onPush(push)
     }
 }
+
+/** The Account tab's sync status over this database. */
+fun SyncTestBed.syncViewModel(requestSync: () -> Unit = {}) = SyncViewModel(
+    outbox = outbox,
+    conflicts = conflictDao,
+    history = history,
+    syncState = stateHolder.state,
+    events = eventBus.events,
+    requestSync = requestSync,
+    context = Dispatchers.Unconfined,
+)

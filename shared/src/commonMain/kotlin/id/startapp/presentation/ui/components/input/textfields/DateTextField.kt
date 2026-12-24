@@ -24,8 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import id.startapp.presentation.ui.theme.BackboneBlue
-import id.startapp.presentation.ui.theme.ErrorRed
 import id.startapp.presentation.words.LocalWords
 import kotlinx.datetime.LocalDate
 
@@ -129,19 +127,19 @@ fun DateTextField(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
             border = androidx.compose.foundation.BorderStroke(
-                1.dp, if (error != null) ErrorRed else BackboneBlue
+                1.dp, if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
         ) {
             Icon(
                 imageVector = Icons.Rounded.CalendarMonth,
                 contentDescription = words("common.select_date"),
-                tint = if (error != null) ErrorRed else BackboneBlue,
+                tint = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.width(18.dp).height(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = date?.let { formatDate(it) } ?: (placeholder ?: words("common.select_date")),
-                color = if (error != null) ErrorRed else MaterialTheme.colorScheme.onSurface
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
             )
         }
     }
