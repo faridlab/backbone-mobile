@@ -1,0 +1,12 @@
+module: answers
+version: 1
+
+config:
+  generators:
+    enabled: [entities, enums]
+  kotlin:
+    wire_names: snake_case
+    nested_types: true
+
+imports:
+  - answers.model.yaml

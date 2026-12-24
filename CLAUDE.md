@@ -68,6 +68,11 @@ shared/src/commonMain/kotlin/
 
 **Rule of thumb:** anything under `generated/` is the generator's; everything else is hand-written. For most layers (api clients, entities, mappers, repos), **PREFER adding behavior in a sibling `*Extensions.kt`** under `<pkg>.*` that imports the generated symbol — e.g. `infrastructure/api/<Entity>ApiClientExtensions.kt` extending the generated client. Some generator-emitted files (notably `application/services/*`) still expose `// <<< CUSTOM … // END CUSTOM` zones; where they do, keep edits **strictly inside** the markers. **Never edit a file under `generated/` outside a CUSTOM zone — the next regen wipes it.** A clean skeleton ships no `generated/` tree; it appears once you run the generator against upstream schemas.
 
+Generated code calls hand-written base classes (`core/`, `OfflineFirstRepository`, the sync handler contract), so a
+change to one of their signatures can break every app that generates. `scripts/check-generated-code.sh` generates from
+the schemas in `codegen-check/` into a temporary copy and builds it; CI runs it with the generator's `main`. Run it
+after changing a base class, with `METAPHOR_SCHEMA=<generator binary>` to try an unreleased generator.
+
 ## Folder cheatsheet
 
 ```
