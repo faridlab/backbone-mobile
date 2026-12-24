@@ -107,7 +107,7 @@ val networkModule = module {
     }
     single<TokenRefreshProvider> {
         DefaultTokenRefreshProvider(
-            refreshApiClient = get(named("refreshClient")),
+            refreshApiClient = get<AuthApiClient>(named("refreshClient")),
             tokenStorage = get(),
         )
     }
@@ -141,11 +141,12 @@ val repositoryModule = module {
 }
 
 val useCaseModule = module {
-    factoryOf(::LoginUseCase)
+    // Written out: factoryOf would also ask Koin for the rate limiter, which has a default.
+    factory { LoginUseCase(authRepository = get()) }
     factoryOf(::LogoutUseCase)
     factoryOf(::RefreshTokenUseCase)
     factoryOf(::GetCurrentUserUseCase)
-    factoryOf(::RegisterUseCase)
+    factory { RegisterUseCase(authRepository = get()) }
     factoryOf(::VerifyEmailUseCase)
     factoryOf(::ResendVerificationUseCase)
     factoryOf(::RequestPasswordResetUseCase)
