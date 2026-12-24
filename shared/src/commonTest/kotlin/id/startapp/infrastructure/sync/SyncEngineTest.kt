@@ -41,14 +41,14 @@ class SyncEngineTest {
     fun `a lower priority number is sent first and equal priorities go oldest first`() = runTest {
         val handler = FakeSyncHandler().also(bed.registry::register)
         bed.queue("reference", priority = OutboxManager.PRIORITY_REFERENCE)
-        bed.queue("payment 1", priority = OutboxManager.PRIORITY_PAYMENT)
-        bed.queue("payment 2", priority = OutboxManager.PRIORITY_PAYMENT)
-        bed.queue("status", priority = OutboxManager.PRIORITY_ORDER_STATUS)
+        bed.queue("high 1", priority = OutboxManager.PRIORITY_HIGH)
+        bed.queue("high 2", priority = OutboxManager.PRIORITY_HIGH)
+        bed.queue("urgent", priority = OutboxManager.PRIORITY_URGENT)
 
         bed.engine.performFullSync()
 
         assertEquals(
-            listOf("status", "payment 1", "payment 2", "reference"),
+            listOf("urgent", "high 1", "high 2", "reference"),
             handler.pushed.map { it.entityId },
         )
     }
@@ -56,15 +56,15 @@ class SyncEngineTest {
     @Test
     fun `an urgent change does not overtake earlier changes to the same record`() = runTest {
         val handler = FakeSyncHandler().also(bed.registry::register)
-        bed.queue("1", entityId = "other", priority = OutboxManager.PRIORITY_PAYMENT)
-        bed.queue("2", entityId = "order", operation = "CREATE", priority = OutboxManager.PRIORITY_ORDER)
-        bed.queue("3", entityId = "order", operation = "TRANSITION", priority = OutboxManager.PRIORITY_ORDER_STATUS)
-        bed.queue("4", entityId = "order", operation = "UPDATE", priority = OutboxManager.PRIORITY_ORDER)
+        bed.queue("1", entityId = "other", priority = OutboxManager.PRIORITY_HIGH)
+        bed.queue("2", entityId = "record", operation = "CREATE", priority = OutboxManager.PRIORITY_NORMAL)
+        bed.queue("3", entityId = "record", operation = "TRANSITION", priority = OutboxManager.PRIORITY_URGENT)
+        bed.queue("4", entityId = "record", operation = "UPDATE", priority = OutboxManager.PRIORITY_NORMAL)
 
         bed.engine.performFullSync()
 
         assertEquals(
-            listOf("order" to "CREATE", "order" to "TRANSITION", "other" to "UPDATE", "order" to "UPDATE"),
+            listOf("record" to "CREATE", "record" to "TRANSITION", "other" to "UPDATE", "record" to "UPDATE"),
             handler.pushed.map { it.entityId to it.operation },
         )
     }
@@ -74,13 +74,13 @@ class SyncEngineTest {
         val handler = FakeSyncHandler { push ->
             if (push.operation == "CREATE") Result.Error(NetworkError.ServerError(503)) else Result.Success(PushResult())
         }.also(bed.registry::register)
-        bed.queue("1", entityId = "order", operation = "CREATE")
-        bed.queue("2", entityId = "order")
+        bed.queue("1", entityId = "record", operation = "CREATE")
+        bed.queue("2", entityId = "record")
         bed.queue("3", entityId = "other")
 
         bed.engine.performFullSync()
 
-        assertEquals(listOf("order", "other"), handler.pushed.map { it.entityId })
+        assertEquals(listOf("record", "other"), handler.pushed.map { it.entityId })
         assertEquals("pending", bed.statusOf("2"))
     }
 

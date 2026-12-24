@@ -28,11 +28,10 @@ class OutboxManager(
         const val KEY_DEVICE_ID = "device_id"
 
         // Sync priorities (lower = higher priority)
-        const val PRIORITY_ORDER_STATUS = 0
-        const val PRIORITY_PAYMENT = 1
-        const val PRIORITY_ORDER = 2
-        const val PRIORITY_CUSTOMER = 3
-        const val PRIORITY_ITEM = 4
+        // The lowest number is sent first.
+        const val PRIORITY_URGENT = 0
+        const val PRIORITY_HIGH = 1
+        const val PRIORITY_NORMAL = 2
         const val PRIORITY_MEDIA = 5
         const val PRIORITY_REFERENCE = 9
     }
@@ -40,7 +39,7 @@ class OutboxManager(
     /**
      * Enqueue a mutation for deferred sync.
      *
-     * @param entityType Entity type (e.g., "orders", "customers")
+     * @param entityType Entity type (e.g., "todos", "profiles")
      * @param entityId Entity ID (local UUID for creates, server ID for updates)
      * @param operation Operation type: "CREATE", "UPDATE", "DELETE", "TRANSITION"
      * @param payload Serialized JSON of the mutation request

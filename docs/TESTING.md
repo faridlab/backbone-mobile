@@ -5,7 +5,7 @@ Three test source sets ship with the skeleton:
 | Source set           | Runs on                   | Use for                                     |
 |----------------------|---------------------------|---------------------------------------------|
 | `shared/commonTest`  | JVM, Android, iOS         | Domain + use case + repository unit tests   |
-| `shared/androidTest` | Android device/emulator   | Android-specific integration                |
+| `shared/androidUnitTest` | JVM                   | Tests that need a JVM database driver       |
 | `android/androidTest`| Android device/emulator   | Compose UI + Activity tests                 |
 
 Write tests in `commonTest` whenever possible — they run on all targets and catch KMP-specific regressions for free.
@@ -28,8 +28,7 @@ Test classes live alongside the package they test: `LoginUseCaseTest.kt` sits un
 
 ```bash
 ./gradlew :shared:allTests                   # every target
-./gradlew :shared:jvmTest                    # commonTest on JVM (fastest)
-./gradlew :shared:testDebugUnitTest          # commonTest compiled for Android
+./gradlew :shared:testDebugUnitTest          # commonTest + androidUnitTest on the JVM (fastest)
 ./gradlew :shared:iosSimulatorArm64Test      # commonTest + iosTest on sim
 ./gradlew :android:testDebugUnitTest         # Android-only unit tests
 ./gradlew :android:connectedDebugAndroidTest # instrumented tests (device needed)
@@ -112,7 +111,7 @@ class ProductListScreenTest {
 }
 ```
 
-`TestTags` from `presentation/ui/accessibility/TestTags.kt` keeps selectors stable — prefer `onNodeWithTag(TestTags.PRODUCT_LIST)` over `onNodeWithText`.
+`TestTags` from `presentation/ui/accessibility/AccessibilityConstants.kt` keeps selectors stable — prefer `onNodeWithTag(TestTags.SEARCH_FIELD)` over `onNodeWithText`.
 
 ## iOS tests
 

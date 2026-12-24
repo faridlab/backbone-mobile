@@ -10,8 +10,7 @@ All DI lives in [infrastructure/di/DiModule.kt](../shared/src/commonMain/kotlin/
 fun initKoin(config: KoinAppDeclaration = {}) {
     startKoin {
         config()
-        modules(platformModule, storageModule, databaseModule,
-                networkModule, repositoryModule, useCaseModule)
+        modules(sharedModules + platformModule)
     }
 }
 ```
@@ -23,7 +22,9 @@ fun initKoin(config: KoinAppDeclaration = {}) {
 | `databaseModule`    | DAOs, `OutboxManager`, `SyncEngine`, `SyncEntityRegistry`, `SyncWorker`, `VersionTracker`, `CryptoProvider`, `RecordCipher`, `BiometricAuthManager`, `MediaCacheManager`, `SyncStateHolder` |
 | `networkModule`     | `HttpClientFactory`, `InMemoryCache`, `AppEventBus`, two `HttpClient` instances (`named("authenticated")`, `named("unauthenticated")`), `AuthApiClient` + `AuthApi` binding, `TokenRefreshProvider`, `PushTokenApiClient` |
 | `repositoryModule`  | `UserProfileCache`, `AuthRepositoryImpl` bound to `AuthRepository`, `TodoRepositoryImpl` bound to `TodoRepository` |
-| `useCaseModule`     | The nine auth use cases (`LoginUseCase` etc.)                     |
+| `useCaseModule`     | The auth use cases (`LoginUseCase` etc.)                          |
+| `resourceModule`    | `ResourceRegistry` with the records the CRUD screens offer        |
+| `presentationModule` | What Home shows                                                  |
 
 Your business module adds its own module and passes it via `initKoin { modules(catalogModule) }`.
 
@@ -133,7 +134,7 @@ All three are called from `MobileApplication.onCreate` / `initKoinIOS`. Leaving 
 
 ```kotlin
 val flags: FeatureFlagManager = koinInject()
-if (flags.isEnabled(FeatureFlag.NEW_CHECKOUT)) { … }
+if (flags.isEnabled(FeatureFlag.OFFLINE_MODE)) { … }
 ```
 
 Define flags in [`FeatureFlag.kt`](../shared/src/commonMain/kotlin/id/startapp/infrastructure/featureflags/FeatureFlag.kt).

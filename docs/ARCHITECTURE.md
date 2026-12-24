@@ -28,16 +28,18 @@ The arrows only point down: `presentation` depends on `application`, `applicatio
 id.startapp
 ├── core/                  framework primitives
 │   ├── api/               BaseCrudApiClient — paginated CRUD over HTTP
+│   ├── auth/              permission checks
 │   ├── error/             sealed errors
 │   ├── logging/           KMP logger
 │   ├── mapper/            DTO ↔ entity conversion helpers
 │   ├── service/           cross-cutting service base classes
 │   ├── usecase/           UseCase<Input, Output> interface + helpers
 │   ├── validator/         Validator<T, E> + result types
-│   └── viewmodel/         BaseViewModel (MVI: state/intent/effect)
+│   └── viewmodel/         list and form ViewModels for CRUD screens
 │
 ├── application/           orchestration
 │   ├── security/          RateLimiter, token helpers
+│   ├── demo/              TodoService sample
 │   ├── usecases/auth/     Login / Logout / Refresh / Register / Verify ...
 │   ├── utils/             formatDuration etc.
 │   └── validators/        FieldValidators, PasswordValidator
@@ -66,12 +68,15 @@ id.startapp
 │   └── sync/              OutboxManager, SyncEngine, SyncWorker, VersionTracker
 │
 └── presentation/          UI
+    ├── root/              app root and navigation
+    ├── screens/           sign-in and home
+    ├── resource/          list, detail and form screens for registered records
     ├── ui/theme/          BackboneTheme, brand colors, BackboneTypography, shape and spacing constants
     ├── ui/components/     Compose library (inputs, cards, charts, map, media…)
     ├── ui/extensions/     Modifier helpers
     ├── ui/accessibility/  TestTags, a11y wrappers
     ├── util/              ReceiptFormatter, printing/*
-    └── viewmodel/         BaseViewModel lives here
+    └── viewmodel/         BaseViewModel (MVI: state/intent/effect)
 ```
 
 Android-only code lives under `shared/src/androidMain/kotlin/id/startapp/…`, iOS-only under `shared/src/iosMain/kotlin/…`. The KMP `expect/actual` contracts are declared in `commonMain` and implemented per platform.
@@ -88,14 +93,18 @@ Android-only code lives under `shared/src/androidMain/kotlin/id/startapp/…`, i
 
 ## MVI with BaseViewModel
 
-`core/viewmodel/BaseViewModel.kt` implements Model-View-Intent. State is a sealed class, intents are user/system events, effects are one-shots (navigation, toast).
+`presentation/viewmodel/BaseViewModel.kt` implements Model-View-Intent. State is one immutable `UiState` value, intents are user or system events sent with `onIntent`, effects are one-shots (navigation, toast). `presentation/screens/login/LoginViewModel.kt` is a complete example; in outline:
 
 ```kotlin
-class SplashViewModel : BaseViewModel<SplashState, SplashIntent, SplashEffect>() {
-    override fun initialState() = SplashState.Idle
+class LoginViewModel(/* use cases */) : BaseViewModel<LoginState, LoginIntent, LoginEffect>() {
+    override fun initialState() = LoginState()
 
-    override fun handleIntent(intent: SplashIntent) = when (intent) {
-        is SplashIntent.Initialize -> launch { /* ... */ setState { SplashState.Ready } }
+    override fun handleIntent(intent: LoginIntent) {
+        when (intent) {
+            is LoginIntent.EmailChanged -> setState { copy(email = intent.value, emailError = null) }
+            LoginIntent.Submit -> submit()
+            // ...
+        }
     }
 }
 ```
@@ -114,14 +123,16 @@ The skeleton does not ship any concrete `SyncHandler`. Modules add their own by 
 
 ## DI (Koin)
 
-`infrastructure/di/DiModule.kt` composes five top-level modules:
+`infrastructure/di/DiModule.kt` composes `platformModule` (expect/actual) with the shared modules:
 
-- `platformModule` (expect/actual): SqlDriver, SecureStorage, TokenStorage, KeyValueStorage, ConnectivityMonitor
+- `platformModule`: SqlDriver, SecureStorage, TokenStorage, KeyValueStorage, ConnectivityMonitor
 - `storageModule`: feature flags
 - `databaseModule`: DAOs + sync components
 - `networkModule`: authenticated/unauthenticated HttpClients, AuthApiClient, PushTokenApiClient
 - `repositoryModule`: UserProfileCache, AuthRepositoryImpl, TodoRepositoryImpl
-- `useCaseModule`: the nine auth use cases
+- `useCaseModule`: the auth use cases
+- `resourceModule`: the records the CRUD screens offer
+- `presentationModule`: what Home shows
 
 New modules add their own Koin modules in `initKoin { modules(…) }` — see [ADDING_A_MODULE.md](ADDING_A_MODULE.md).
 

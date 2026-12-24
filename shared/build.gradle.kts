@@ -117,7 +117,7 @@ kotlin {
                 // Security (EncryptedSharedPreferences)
                 implementation(libs.androidx.security.crypto)
 
-                // Biometric authentication for offline PIN/fingerprint
+                // Biometric authentication (fingerprint/face)
                 implementation(libs.androidx.biometric)
 
                 // WorkManager for background sync scheduling
