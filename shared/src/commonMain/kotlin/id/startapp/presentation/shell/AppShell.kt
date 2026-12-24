@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.domain.auth.entity.User
 import id.startapp.presentation.screens.home.ScreenOpener
+import kotlinx.coroutines.flow.Flow
 
 /** How many tabs a product can add. With the inbox on, that makes the five a bottom bar holds. */
 private const val PRODUCT_TABS = 2
@@ -14,6 +15,7 @@ private const val PRODUCT_TABS = 2
  * product replaces the one Koin definition from its own module (see `docs/APP_LAYOUT.md`).
  *
  * @property tabs shown between Home and Account, in this order
+ * @property home replaces what the Home tab shows; null keeps the list of registered resources
  * @property onboarding intro pages shown once per device; none means no onboarding
  * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  * @property account what the Account tab shows of the product's
@@ -26,6 +28,7 @@ class AppShell(
     val inbox: Boolean = false,
     val account: AccountContent = AccountContent(),
     val auth: AuthOptions = AuthOptions(),
+    val home: ScreenOpener? = null,
 ) {
     init {
         val builtIn = if (inbox) "Home, the inbox and Account" else "Home and Account"
@@ -71,6 +74,8 @@ class Brand(
  * @property label a key of the words table, or the text itself
  * @property screen builds what the tab shows, the first time it is selected
  * @property permission what the user needs to see the tab, such as `todo:read`; null shows it to all
+ * @property badge a number shown on the tab while it is above zero. A number about somebody's data has to
+ * return to zero when their session ends; the skeleton cannot know what it counts
  */
 class AppTab(
     val id: String,
@@ -78,6 +83,7 @@ class AppTab(
     val icon: ImageVector,
     val screen: ScreenOpener,
     val permission: String? = null,
+    val badge: Flow<Int>? = null,
 )
 
 /**

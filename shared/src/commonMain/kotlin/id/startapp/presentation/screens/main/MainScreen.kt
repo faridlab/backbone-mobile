@@ -55,18 +55,27 @@ private class TabItem(
     val config: MainComponent.Config,
     val label: String,
     val icon: ImageVector,
-    val unread: Long = 0,
+    val count: Long = 0,
+    /** The words that read [count] out. */
+    val countKey: String = "tabs.badge_count",
 )
 
 /** Above this the badge says only that there are more. */
 private const val BADGE_MAX = 99
 
-/** @param unread the inbox's badge; null leaves the inbox out */
-private fun tabItems(state: MainState, unread: Long?): List<TabItem> = buildList {
+/**
+ * @param badges what the product's tabs count, by tab id
+ * @param unread the inbox's badge; null leaves the inbox out
+ */
+private fun tabItems(state: MainState, badges: Map<String, Int>, unread: Long?): List<TabItem> = buildList {
     add(TabItem(MainComponent.Config.Home, "home.title", Icons.Default.Home))
-    state.tabs.forEach { add(TabItem(MainComponent.Config.Product(it.id), it.label, it.icon)) }
+    state.tabs.forEach {
+        val count = badges[it.id]?.toLong() ?: 0
+        add(TabItem(MainComponent.Config.Product(it.id), it.label, it.icon, count))
+    }
     if (unread != null) {
-        add(TabItem(MainComponent.Config.Inbox, "inbox.title", Icons.Default.Notifications, unread))
+        val inbox = MainComponent.Config.Inbox
+        add(TabItem(inbox, "inbox.title", Icons.Default.Notifications, unread, "inbox.unread_count"))
     }
     add(TabItem(MainComponent.Config.Account, "account.title", Icons.Default.Person))
 }
@@ -87,7 +96,8 @@ fun MainScreen(component: MainComponent) {
         val inboxState by inbox.state.collectAsState()
         inboxState.unreadCount
     }
-    val items = tabItems(state, unread)
+    val badges by component.badges.collectAsState()
+    val items = tabItems(state, badges, unread)
     val selected = stack.active.configuration
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= RAIL_MIN_WIDTH) {
@@ -117,6 +127,7 @@ private fun Tab(component: MainComponent, isOnline: Boolean, modifier: Modifier)
             Children(stack = component.stack) { created ->
                 when (val child = created.instance) {
                     is MainComponent.Child.Home -> HomeScreen(child.component)
+                    is MainComponent.Child.ProductHome -> child.content.Content()
                     is MainComponent.Child.Product -> child.content.Content()
                     is MainComponent.Child.Inbox -> InboxScreen(child.viewModel)
                     is MainComponent.Child.Account -> AccountScreen(child.component, isOnline)
@@ -146,12 +157,12 @@ private fun OfflineBanner() {
 // The label names each item for screen readers; the icon adds only what its badge counts.
 @Composable
 private fun TabIcon(item: TabItem) {
-    if (item.unread == 0L) {
+    if (item.count <= 0L) {
         Icon(item.icon, contentDescription = null)
         return
     }
-    val spoken = LocalWords.current("inbox.unread_count", count = item.unread)
-    val shown = if (item.unread > BADGE_MAX) "$BADGE_MAX+" else item.unread.toString()
+    val spoken = LocalWords.current(item.countKey, count = item.count)
+    val shown = if (item.count > BADGE_MAX) "$BADGE_MAX+" else item.count.toString()
     // The spoken label has the number already.
     BadgedBox(badge = { Badge(Modifier.clearAndSetSemantics {}) { Text(shown) } }) {
         Icon(item.icon, contentDescription = spoken)

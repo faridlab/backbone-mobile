@@ -58,6 +58,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 
@@ -96,6 +98,8 @@ class MainComponentTest {
         inbox: FakeNotificationInbox? = null,
         shell: AppShell = this@MainComponentTest.shell,
         twoFactor: FakeTwoFactorSettings? = null,
+        badge: Flow<Int>? = null,
+        homeScreen: ScreenOpener? = null,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -103,12 +107,13 @@ class MainComponentTest {
         val main: MainComponent
 
         init {
-            val tab = AppTab("notes", "Notes", Icons.Default.Home, openNotes, permission = "note:read")
+            val tab = AppTab("notes", "Notes", Icons.Default.Home, openNotes, "note:read", badge)
             val tabs = if (hasNotes) listOf(tab) else emptyList()
             main = MainComponent(
                 componentContext = DefaultComponentContext(lifecycle, state, InstanceKeeperDispatcher(), back),
                 dependencies = MainDependencies(
                     home = HomeResources(opener = openNotes),
+                    homeScreen = homeScreen,
                     tabs = tabs,
                     viewModel = {
                         MainViewModel(
@@ -303,6 +308,29 @@ class MainComponentTest {
         val after = Host(before.savedState(), hasNotes = false)
 
         assertEquals(Config.Home, after.shown)
+    }
+
+    @Test
+    fun `a tab's badge follows what the product counts`() {
+        grant(listOf("*"))
+        val count = MutableStateFlow(2)
+        val host = Host(badge = count)
+        assertEquals(mapOf("notes" to 2), host.main.badges.value)
+
+        count.value = 0
+
+        assertEquals(mapOf("notes" to 0), host.main.badges.value)
+    }
+
+    @Test
+    fun `the product's own screens replace the list on the Home tab`() {
+        grant(listOf("*"))
+        val host = Host(homeScreen = openNotes)
+
+        assertIs<Child.ProductHome>(host.child)
+        host.main.select(Config.Account)
+        assertTrue(host.back.back())
+        assertIs<Child.ProductHome>(host.child)
     }
 
     @Test

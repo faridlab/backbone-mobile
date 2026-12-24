@@ -116,6 +116,8 @@ internal val englishWords: Map<String, String> = mapOf(
     "inbox.title" to "Inbox",
     "inbox.unavailable" to "This service has no notification inbox.",
     "inbox.unread" to "Unread",
+    "tabs.badge_count.one" to "{count} new",
+    "tabs.badge_count.other" to "{count} new",
     "inbox.unread_count.one" to "{count} unread notification",
     "inbox.unread_count.other" to "{count} unread notifications",
 

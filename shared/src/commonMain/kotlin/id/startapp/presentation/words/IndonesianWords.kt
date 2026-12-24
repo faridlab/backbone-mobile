@@ -116,6 +116,8 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "inbox.title" to "Notifikasi",
     "inbox.unavailable" to "Layanan ini tidak memiliki kotak notifikasi.",
     "inbox.unread" to "Belum dibaca",
+    "tabs.badge_count.one" to "{count} baru",
+    "tabs.badge_count.other" to "{count} baru",
     "inbox.unread_count.one" to "{count} notifikasi belum dibaca",
     "inbox.unread_count.other" to "{count} notifikasi belum dibaca",
 

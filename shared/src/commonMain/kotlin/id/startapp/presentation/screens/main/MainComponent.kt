@@ -16,16 +16,21 @@ import id.startapp.presentation.screens.account.AccountViewModel
 import id.startapp.presentation.screens.home.HomeComponent
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.ScreenContent
+import id.startapp.presentation.screens.home.ScreenOpener
 import id.startapp.presentation.screens.inbox.InboxIntent
 import id.startapp.presentation.screens.inbox.InboxViewModel
 import id.startapp.presentation.shell.AppTab
 import id.startapp.presentation.util.scope
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
+private const val HOME_ID = "home"
 private const val MAIN_KEY = "main"
 private const val ACCOUNT_KEY = "account"
 private const val INBOX_KEY = "inbox"
@@ -40,6 +45,8 @@ class MainDependencies(
     /** Null leaves the inbox tab out. */
     val inboxViewModel: (() -> InboxViewModel)? = null,
     val account: AccountDependencies,
+    /** What the product shows on the Home tab; null keeps the list of [home]. */
+    val homeScreen: ScreenOpener? = null,
 )
 
 /**
@@ -73,6 +80,9 @@ class MainComponent(
 
     sealed interface Child {
         class Home(val component: HomeComponent) : Child
+
+        /** The product's own screens on the Home tab. */
+        class ProductHome(val content: ScreenContent) : Child
         class Product(val content: ScreenContent) : Child
         class Account(val component: AccountComponent) : Child
         class Inbox(val viewModel: InboxViewModel) : Child
@@ -88,6 +98,11 @@ class MainComponent(
     val inbox: InboxViewModel? = dependencies.inboxViewModel?.let { create ->
         instanceKeeper.getOrCreate(INBOX_KEY) { create() }
     }
+
+    private val badgeCounts = MutableStateFlow(emptyMap<String, Int>())
+
+    /** What each product tab's badge counts, by tab id. */
+    val badges: StateFlow<Map<String, Int>> = badgeCounts
 
     private val navigation = StackNavigation<Config>()
     private val backToHome = BackCallback(isEnabled = false) { select(Config.Home) }
@@ -114,6 +129,10 @@ class MainComponent(
         }
 
         val scope = scope(context)
+        dependencies.tabs.forEach { tab ->
+            val counts = tab.badge ?: return@forEach
+            scope.launch { counts.collect { count -> badgeCounts.update { it + (tab.id to count) } } }
+        }
         scope.launch {
             val state = viewModel.state.first { !it.isLoading }
             // A restored tab that the user may no longer see, or that an update removed.
@@ -133,11 +152,24 @@ class MainComponent(
     }
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
-        Config.Home -> Child.Home(HomeComponent(childContext, viewModel, dependencies.home))
+        Config.Home -> home(childContext)
         is Config.Product -> product(config.id, childContext)
         Config.Inbox -> inbox?.let { Child.Inbox(it) } ?: Child.Removed
         Config.Account -> Child.Account(
             AccountComponent(childContext, viewModel, account, dependencies.account, context),
+        )
+    }
+
+    private fun home(childContext: ComponentContext): Child {
+        val opener = dependencies.homeScreen
+            ?: return Child.Home(HomeComponent(childContext, viewModel, dependencies.home))
+        return Child.ProductHome(
+            opener.open(
+                componentContext = childContext,
+                id = HOME_ID,
+                permissions = { viewModel.currentState.permissions },
+                onClose = {},
+            ),
         )
     }
 
