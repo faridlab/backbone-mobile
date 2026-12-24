@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import id.startapp.core.auth.hasPermission
 import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.home.HomeResources
-import id.startapp.presentation.screens.home.ResourceContent as OpenedContent
+import id.startapp.presentation.screens.home.ScreenContent
 
 /** Lists every registered resource on Home and opens its list, detail and form screens. */
 fun ResourceRegistry.toHomeResources(): HomeResources = HomeResources(
@@ -16,7 +16,7 @@ fun ResourceRegistry.toHomeResources(): HomeResources = HomeResources(
             can = { hasPermission(permissions(), it) },
             onClose = onClose,
         )
-        object : OpenedContent {
+        object : ScreenContent {
             @Composable
             override fun Content() = ResourceContent(component)
         }

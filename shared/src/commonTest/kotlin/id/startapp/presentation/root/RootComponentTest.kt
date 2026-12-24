@@ -17,8 +17,8 @@ import id.startapp.presentation.screens.home.HomeEntry
 import id.startapp.presentation.screens.home.HomeIntent
 import id.startapp.presentation.screens.home.HomeResources
 import id.startapp.presentation.screens.home.HomeViewModel
-import id.startapp.presentation.screens.home.ResourceContent
-import id.startapp.presentation.screens.home.ResourceOpener
+import id.startapp.presentation.screens.home.ScreenContent
+import id.startapp.presentation.screens.home.ScreenOpener
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.words.Phrase
@@ -39,10 +39,10 @@ class RootComponentTest {
 
     private val resources = HomeResources(
         entries = listOf(HomeEntry("todos", "Todos", "todo:read")),
-        opener = ResourceOpener { _, resourceId, _, onClose ->
+        opener = ScreenOpener { _, resourceId, _, onClose ->
             opened += resourceId
             close = onClose
-            object : ResourceContent {
+            object : ScreenContent {
                 @Composable
                 override fun Content() = Unit
             }

@@ -19,14 +19,14 @@ class HomeComponent(
     private val navigation = SlotNavigation<String>()
 
     /** Empty while the list is showing. The configuration is the resource id. */
-    val openResource: Value<ChildSlot<String, ResourceContent>> = childSlot(
+    val openResource: Value<ChildSlot<String, ScreenContent>> = childSlot(
         source = navigation,
         serializer = String.serializer(),
         handleBackButton = true,
     ) { resourceId, childContext ->
         checkNotNull(resources.opener).open(
             componentContext = childContext,
-            resourceId = resourceId,
+            id = resourceId,
             permissions = { viewModel.currentState.permissions },
             onClose = ::close,
         )
