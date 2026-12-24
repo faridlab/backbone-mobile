@@ -14,21 +14,34 @@ import id.startapp.infrastructure.events.AppEvent
 import id.startapp.infrastructure.events.AppEventBus
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.presentation.screens.home.HomeEntry
-import id.startapp.presentation.screens.home.HomeIntent
+import id.startapp.presentation.screens.account.AccountIntent
+import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.auth.AuthComponent
+import id.startapp.presentation.screens.auth.AuthDependencies
 import id.startapp.presentation.screens.home.HomeResources
-import id.startapp.presentation.screens.home.HomeViewModel
-import id.startapp.presentation.screens.home.ResourceContent
-import id.startapp.presentation.screens.home.ResourceOpener
+import id.startapp.presentation.screens.main.MainComponent
+import id.startapp.presentation.screens.main.MainDependencies
+import id.startapp.presentation.screens.main.MainViewModel
+import id.startapp.presentation.screens.onboarding.Onboarding
+import id.startapp.presentation.shell.OnboardingPage
+import id.startapp.presentation.screens.home.ScreenContent
+import id.startapp.presentation.screens.home.ScreenOpener
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.words.Phrase
 import id.startapp.presentation.words.Words
+import id.startapp.domain.types.NetworkError
+import id.startapp.domain.types.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private val PAGES = listOf(OnboardingPage("Welcome", "Hello"))
 
 class RootComponentTest {
 
@@ -39,10 +52,10 @@ class RootComponentTest {
 
     private val resources = HomeResources(
         entries = listOf(HomeEntry("todos", "Todos", "todo:read")),
-        opener = ResourceOpener { _, resourceId, _, onClose ->
+        opener = ScreenOpener { _, resourceId, _, onClose ->
             opened += resourceId
             close = onClose
-            object : ResourceContent {
+            object : ScreenContent {
                 @Composable
                 override fun Content() = Unit
             }
@@ -53,13 +66,16 @@ class RootComponentTest {
     private val lifecycle = LifecycleRegistry()
     private var syncRequests = 0
 
-    private fun root(signedIn: Boolean): RootComponent {
+    private val storage = FakeKeyValueStorage()
+
+    private fun root(signedIn: Boolean, pages: List<OnboardingPage> = emptyList()): RootComponent {
         val root = RootComponent(
             componentContext = DefaultComponentContext(lifecycle),
             dependencies = RootDependencies(
                 isSignedIn = { signedIn },
                 appEvents = events.events,
-                loginViewModel = { message ->
+                onboarding = Onboarding(pages, storage),
+                auth = AuthDependencies { message ->
                     LoginViewModel(
                         LoginUseCase(repository),
                         CompleteMfaLoginUseCase(repository),
@@ -67,16 +83,21 @@ class RootComponentTest {
                         Dispatchers.Unconfined,
                     )
                 },
-                homeViewModel = {
-                    HomeViewModel(
-                        resources.entries,
-                        GetCurrentUserUseCase(repository),
-                        LogoutUseCase(repository),
-                        { 0 },
-                        Dispatchers.Unconfined,
-                    )
-                },
-                homeResources = resources,
+                main = MainDependencies(
+                    home = resources,
+                    tabs = emptyList(),
+                    viewModel = {
+                        MainViewModel(
+                            resources.entries,
+                            emptyList(),
+                            GetCurrentUserUseCase(repository),
+                            Dispatchers.Unconfined,
+                        )
+                    },
+                    accountViewModel = {
+                        AccountViewModel(LogoutUseCase(repository), { 0 }, Dispatchers.Unconfined)
+                    },
+                ),
                 isOnline = online,
                 requestSync = { syncRequests++ },
             ),
@@ -89,9 +110,32 @@ class RootComponentTest {
 
     private val RootComponent.child get() = stack.value.active.instance
 
+    private val RootComponent.login
+        get() = assertIs<AuthComponent.Child.Login>(
+            assertIs<RootComponent.Child.Auth>(child).component.stack.value.active.instance,
+        ).viewModel
+
+    private val RootComponent.main get() = assertIs<RootComponent.Child.Main>(child).component
+
+    private val RootComponent.onboarding get() = assertIs<RootComponent.Child.Onboarding>(child).component
+
+    private fun RootComponent.signIn() {
+        login.onIntent(LoginIntent.EmailChanged("me@example.com"))
+        login.onIntent(LoginIntent.PasswordChanged("secret"))
+        login.onIntent(LoginIntent.Submit)
+    }
+
+    private fun RootComponent.signOut() {
+        main.select(MainComponent.Config.Account)
+        assertIs<MainComponent.Child.Account>(main.stack.value.active.instance)
+            .component.viewModel.onIntent(AccountIntent.SignOut)
+    }
+
     @Test
     fun `a stored session opens Home`() {
-        assertIs<RootComponent.Child.Home>(root(signedIn = true).child)
+        val main = root(signedIn = true).main
+
+        assertIs<MainComponent.Child.Home>(main.stack.value.active.instance)
     }
 
     @Test
@@ -122,22 +166,17 @@ class RootComponentTest {
 
     @Test
     fun `no session opens Login`() {
-        val login = assertIs<RootComponent.Child.Login>(root(signedIn = false).child)
-
-        assertNull(login.viewModel.currentState.message)
+        assertNull(root(signedIn = false).login.currentState.message)
     }
 
     @Test
     fun `signing in opens Home`() {
         val root = root(signedIn = false)
-        val viewModel = assertIs<RootComponent.Child.Login>(root.child).viewModel
         assertEquals(0, syncRequests)
 
-        viewModel.onIntent(LoginIntent.EmailChanged("me@example.com"))
-        viewModel.onIntent(LoginIntent.PasswordChanged("secret"))
-        viewModel.onIntent(LoginIntent.Submit)
+        root.signIn()
 
-        assertIs<RootComponent.Child.Home>(root.child)
+        assertIs<MainComponent.Child.Home>(root.main.stack.value.active.instance)
         assertEquals(1, syncRequests)
     }
 
@@ -147,22 +186,67 @@ class RootComponentTest {
 
         events.tryEmit(AppEvent.SessionExpired)
 
-        val login = assertIs<RootComponent.Child.Login>(root.child)
-        assertEquals(Phrase("session.expired"), login.viewModel.currentState.message)
+        assertEquals(Phrase("session.expired"), root.login.currentState.message)
     }
 
     @Test
-    fun `signing out returns to Login`() {
+    fun `signing out from Account returns to Login`() {
         val root = root(signedIn = true)
 
-        assertIs<RootComponent.Child.Home>(root.child).component.viewModel.onIntent(HomeIntent.SignOut)
+        root.signOut()
 
-        assertIs<RootComponent.Child.Login>(root.child)
+        assertNull(root.login.currentState.message)
+    }
+
+    @Test
+    fun `Login says when signing out left data on the device`() {
+        repository.logoutResult = Result.Error(NetworkError.DatabaseError())
+        val root = root(signedIn = true)
+
+        root.signOut()
+
+        assertEquals(Phrase("account.sign_out_incomplete"), root.login.currentState.message)
+    }
+
+    @Test
+    fun `intro pages show first on a device that has not seen them`() = runTest {
+        val root = root(signedIn = false, pages = PAGES)
+        assertEquals(PAGES, root.onboarding.pages)
+
+        root.onboarding.finish()
+
+        assertNull(root.login.currentState.message)
+        assertTrue(storage.getBoolean("onboarding_seen") == true)
+    }
+
+    @Test
+    fun `seen intro pages are not shown again`() = runTest {
+        storage.putBoolean("onboarding_seen", true)
+
+        assertIs<RootComponent.Child.Auth>(root(signedIn = false, pages = PAGES).child)
+    }
+
+    @Test
+    fun `someone already signed in is never shown the intro pages`() = runTest {
+        assertIs<RootComponent.Child.Main>(root(signedIn = true, pages = PAGES).child)
+
+        assertIs<RootComponent.Child.Auth>(root(signedIn = false, pages = PAGES).child)
+    }
+
+    @Test
+    fun `passing over the intro pages records nothing`() = runTest {
+        val root = root(signedIn = false, pages = PAGES)
+
+        root.onboarding.passOver()
+
+        assertIs<RootComponent.Child.Auth>(root.child)
+        assertNull(storage.getBoolean("onboarding_seen"))
     }
 
     @Test
     fun `a resource opens in the slot and closes again`() {
-        val home = assertIs<RootComponent.Child.Home>(root(signedIn = true).child).component
+        val home = assertIs<MainComponent.Child.Home>(root(signedIn = true).main.stack.value.active.instance)
+            .component
 
         home.open("todos")
         assertEquals(listOf("todos"), opened)

@@ -1,0 +1,33 @@
+package id.startapp.presentation.shell
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import id.startapp.presentation.screens.home.ScreenOpener
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+private fun tab(id: String) = AppTab(id, id, Icons.Default.Home, ScreenOpener { _, _, _, _ -> error("not opened") })
+
+class AppShellTest {
+
+    @Test
+    fun `two tabs fit beside Home and Account`() {
+        assertEquals(2, AppShell(tabs = listOf(tab("a"), tab("b"))).tabs.size)
+    }
+
+    @Test
+    fun `a third tab is refused with a message that says why`() {
+        val refusal = assertFailsWith<IllegalArgumentException> {
+            AppShell(tabs = listOf(tab("a"), tab("b"), tab("c")))
+        }
+
+        assertTrue("only 2 fit" in refusal.message.orEmpty())
+    }
+
+    @Test
+    fun `two tabs with one id are refused`() {
+        assertFailsWith<IllegalArgumentException> { AppShell(tabs = listOf(tab("a"), tab("a"))) }
+    }
+}

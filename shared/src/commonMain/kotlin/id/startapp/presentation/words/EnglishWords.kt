@@ -2,6 +2,12 @@ package id.startapp.presentation.words
 
 /** English words. Also what a language lacking a word shows. */
 internal val englishWords: Map<String, String> = mapOf(
+    "account.title" to "Account",
+    "account.sign_out" to "Sign out",
+    "account.sign_out_incomplete" to "Signed out, but some data could not be removed from this device.",
+    "account.unsent_body" to "Changes not sent yet: {count}. Signing out deletes them for good.",
+    "account.unsent_title" to "Sign out and lose changes?",
+
     "common.back" to "Back",
     "common.cancel" to "Cancel",
     "common.clear" to "Clear",
@@ -62,11 +68,7 @@ internal val englishWords: Map<String, String> = mapOf(
     "error.validation_failed" to "Validation failed",
 
     "home.empty" to "There is nothing here for your account yet.",
-    "home.sign_out" to "Sign out",
-    "home.sign_out_incomplete" to "Signed out, but some data could not be removed from this device.",
     "home.title" to "Home",
-    "home.unsent_body" to "Changes not sent yet: {count}. Signing out deletes them for good.",
-    "home.unsent_title" to "Sign out and lose changes?",
 
     "login.authenticator_code" to "Code from your authenticator app",
     "login.back" to "Back to sign in",
@@ -84,6 +86,9 @@ internal val englishWords: Map<String, String> = mapOf(
     "login.use_authenticator" to "Use an authenticator code",
     "login.use_backup" to "Use a backup code",
     "login.wrong_credentials" to "Invalid email or password",
+
+    "main.offline" to
+        "You are offline. What you see may be out of date.",
 
     "resource.create" to "Create",
     "resource.delete" to "Delete",

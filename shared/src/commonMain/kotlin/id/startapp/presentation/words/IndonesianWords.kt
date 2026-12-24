@@ -2,6 +2,12 @@ package id.startapp.presentation.words
 
 /** Indonesian words, under the same keys as [englishWords]. */
 internal val indonesianWords: Map<String, String> = mapOf(
+    "account.title" to "Akun",
+    "account.sign_out" to "Keluar",
+    "account.sign_out_incomplete" to "Anda sudah keluar, tetapi sebagian data tidak bisa dihapus dari perangkat ini.",
+    "account.unsent_body" to "Perubahan yang belum terkirim: {count}. Jika keluar, perubahan itu terhapus permanen.",
+    "account.unsent_title" to "Keluar dan buang perubahan?",
+
     "common.back" to "Kembali",
     "common.cancel" to "Batal",
     "common.clear" to "Hapus",
@@ -62,11 +68,7 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "error.validation_failed" to "Isian tidak valid",
 
     "home.empty" to "Belum ada apa pun di sini untuk akun Anda.",
-    "home.sign_out" to "Keluar",
-    "home.sign_out_incomplete" to "Anda sudah keluar, tetapi sebagian data tidak bisa dihapus dari perangkat ini.",
     "home.title" to "Beranda",
-    "home.unsent_body" to "Perubahan yang belum terkirim: {count}. Jika keluar, perubahan itu terhapus permanen.",
-    "home.unsent_title" to "Keluar dan buang perubahan?",
 
     "login.authenticator_code" to "Kode dari aplikasi autentikator",
     "login.back" to "Kembali ke halaman masuk",
@@ -84,6 +86,9 @@ internal val indonesianWords: Map<String, String> = mapOf(
     "login.use_authenticator" to "Pakai kode autentikator",
     "login.use_backup" to "Pakai kode cadangan",
     "login.wrong_credentials" to "Email atau kata sandi salah",
+
+    "main.offline" to
+        "Anda sedang offline. Data yang tampil mungkin belum terbaru.",
 
     "resource.create" to "Buat",
     "resource.delete" to "Hapus",

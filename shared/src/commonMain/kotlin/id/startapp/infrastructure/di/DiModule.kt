@@ -51,9 +51,12 @@ import id.startapp.infrastructure.sync.VersionTracker
 import id.startapp.presentation.resource.ResourceRegistry
 import id.startapp.presentation.resource.toHomeResources
 import id.startapp.presentation.resource.todoResource
+import id.startapp.presentation.shell.AppShell
+import id.startapp.product.productModule
 import id.startapp.presentation.words.Words
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.KoinAppDeclaration
@@ -66,11 +69,11 @@ import org.koin.dsl.module
 fun initKoin(config: KoinAppDeclaration = {}) {
     startKoin {
         config()
-        modules(sharedModules + platformModule)
+        modules(appModules(platformModule))
     }
 }
 
-expect val platformModule: org.koin.core.module.Module
+expect val platformModule: Module
 
 val storageModule = module {
     single<RemoteConfigProvider> { NoOpRemoteConfigProvider() }
@@ -171,6 +174,8 @@ val resourceModule = module {
 val presentationModule = module {
     // Home offers every registered resource the user may read.
     single { get<ResourceRegistry>().toHomeResources() }
+    // The skeleton's own layout; a product's module replaces this definition.
+    single { AppShell() }
     single { Words(storage = get()) }
 }
 
@@ -184,3 +189,7 @@ internal val sharedModules = listOf(
     resourceModule,
     presentationModule,
 )
+
+/** Every module of the app, in loading order: a later definition replaces an earlier one. */
+internal fun appModules(platform: Module, product: Module = productModule): List<Module> =
+    sharedModules + platform + product

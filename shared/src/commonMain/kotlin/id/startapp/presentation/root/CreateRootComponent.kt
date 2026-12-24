@@ -8,10 +8,15 @@ import id.startapp.infrastructure.network.ConnectivityMonitor
 import id.startapp.infrastructure.network.ConnectivityStatus
 import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.SyncStateHolder
+import id.startapp.presentation.screens.account.AccountViewModel
+import id.startapp.presentation.screens.auth.authDependencies
 import id.startapp.presentation.screens.home.HomeResources
-import id.startapp.presentation.screens.home.HomeViewModel
-import id.startapp.presentation.screens.login.LoginViewModel
+import id.startapp.presentation.screens.main.MainDependencies
+import id.startapp.presentation.screens.main.MainViewModel
+import id.startapp.presentation.screens.onboarding.Onboarding
+import id.startapp.presentation.shell.AppShell
 import kotlinx.coroutines.flow.map
+import org.koin.core.Koin
 import org.koin.mp.KoinPlatform
 
 /**
@@ -22,30 +27,40 @@ fun createRootComponent(componentContext: ComponentContext): RootComponent {
     val koin = KoinPlatform.getKoin()
     // Creating the driver is what opens the database the offline data lives in.
     koin.get<SqlDriver>()
-    val syncState = koin.get<SyncStateHolder>()
-    val resources = koin.get<HomeResources>()
+    // Built here, so that a shell that cannot be shown stops the app at startup.
+    val shell = koin.get<AppShell>()
     val authRepository = koin.get<AuthRepository>()
     return RootComponent(
         componentContext = componentContext,
         words = koin.get(),
+        brand = shell.brand,
         dependencies = RootDependencies(
             isSignedIn = authRepository::isAuthenticated,
             appEvents = koin.get<AppEventBus>().events,
-            loginViewModel = { message -> LoginViewModel(koin.get(), koin.get(), message) },
-            homeViewModel = {
-                HomeViewModel(
-                    allEntries = resources.entries,
-                    getCurrentUser = koin.get(),
-                    logout = koin.get(),
-                    pendingChanges = {
-                        syncState.refreshCounts()
-                        syncState.state.value.pendingCount
-                    },
-                )
-            },
-            homeResources = resources,
+            onboarding = Onboarding(shell.onboarding, koin.get()),
+            auth = authDependencies(koin),
+            main = mainDependencies(koin, shell),
             isOnline = koin.get<ConnectivityMonitor>().status.map { it != ConnectivityStatus.OFFLINE },
             requestSync = BackgroundSyncManager::requestImmediateSync,
         ),
+    )
+}
+
+private fun mainDependencies(koin: Koin, shell: AppShell): MainDependencies {
+    val resources = koin.get<HomeResources>()
+    val syncState = koin.get<SyncStateHolder>()
+    return MainDependencies(
+        home = resources,
+        tabs = shell.tabs,
+        viewModel = { MainViewModel(resources.entries, shell.tabs, koin.get()) },
+        accountViewModel = {
+            AccountViewModel(
+                logout = koin.get(),
+                pendingChanges = {
+                    syncState.refreshCounts()
+                    syncState.state.value.pendingCount
+                },
+            )
+        },
     )
 }

@@ -1,6 +1,7 @@
 package id.startapp.presentation.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -59,6 +60,13 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = SurfaceGray100,
     onSurfaceVariant = TextSecondary,
 
+    // Bars, menus and dialogs; without these Material fills in its own purple tint
+    surfaceContainerLowest = SurfaceWhite,
+    surfaceContainerLow = SurfaceGray50,
+    surfaceContainer = SurfaceGray100,
+    surfaceContainerHigh = SurfaceGray100,
+    surfaceContainerHighest = SurfaceGray200,
+
     // Outline colors
     outline = SurfaceGray300,
     outlineVariant = SurfaceGray200,
@@ -82,14 +90,14 @@ private val LightColorScheme = lightColorScheme(
  */
 private val DarkColorScheme = darkColorScheme(
     // Primary colors - Brand Blue (adjusted for dark mode)
-    primary = BackboneBlueLight,
+    primary = InfoBlueLight,
     onPrimary = BackboneBlueDark,
     primaryContainer = BackboneBlueDark,
     onPrimaryContainer = BackboneBlueTint,
 
     // Secondary colors
-    secondary = BackboneBlue,
-    onSecondary = Color.White,
+    secondary = InfoBlueLight,
+    onSecondary = BackboneBlueDark,
     secondaryContainer = BackboneBlueDark,
     onSecondaryContainer = BackboneBlueTint,
 
@@ -115,6 +123,13 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkBackgroundTertiary,
     onSurfaceVariant = SurfaceGray200,
 
+    // Bars, menus and dialogs; without these Material fills in its own purple tint
+    surfaceContainerLowest = DarkBackgroundPrimary,
+    surfaceContainerLow = DarkBackgroundSecondary,
+    surfaceContainer = DarkBackgroundSecondary,
+    surfaceContainerHigh = DarkBackgroundTertiary,
+    surfaceContainerHighest = DarkBackgroundTertiary,
+
     // Outline colors
     outline = SurfaceGray400,
     outlineVariant = DarkBackgroundTertiary,
@@ -136,14 +151,18 @@ private val DarkColorScheme = darkColorScheme(
  * Applies Material 3 theme with Backbone brand colors and typography.
  *
  * @param darkTheme Whether to use dark theme (defaults to system setting)
+ * @param lightColors Replaces the brand colors in the light theme
+ * @param darkColors Replaces the brand colors in the dark theme
  * @param content Content to be themed
  */
 @Composable
 fun BackboneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    lightColors: ColorScheme? = null,
+    darkColors: ColorScheme? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = if (darkTheme) darkColors ?: DarkColorScheme else lightColors ?: LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
