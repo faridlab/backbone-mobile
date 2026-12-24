@@ -1,5 +1,6 @@
 package id.startapp.infrastructure.crypto
 
+import id.startapp.infrastructure.storage.Keychain
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.addressOf
@@ -19,13 +20,12 @@ import platform.CoreCrypto.kCCHmacAlgSHA256
 import platform.CoreCrypto.kCCKeySizeAES256
 import platform.CoreCrypto.kCCOptionPKCS7Padding
 import platform.CoreCrypto.kCCSuccess
-import platform.Foundation.NSData
-import platform.Foundation.create
 import platform.Security.SecRandomCopyBytes
 import platform.Security.errSecSuccess
 import platform.Security.kSecRandomDefault
-import platform.darwin.UInt64Var
 import platform.posix.size_tVar
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * iOS implementation of CryptoProvider.
@@ -33,15 +33,19 @@ import platform.posix.size_tVar
  * Uses CommonCrypto (AES-256-CBC + HMAC-SHA256 encrypt-then-MAC)
  * for secure encryption of sensitive PII in the local cache.
  *
- * Key is derived deterministically from a fixed secret stored in
- * the iOS Keychain. In a production setup, use Keychain-stored keys
- * that are protected by the Secure Enclave.
+ * The AES and HMAC keys are random, created on first use and kept in the Keychain, so each install
+ * has its own keys and none can be read from the app itself.
  *
  * Format: [IV (16 bytes)][ciphertext][HMAC-SHA256 (32 bytes)]
  * Encoded as Base64 for storage.
  */
-@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
-actual class CryptoProvider actual constructor() {
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class, ExperimentalEncodingApi::class)
+actual class CryptoProvider internal constructor(
+    private val loadKey: (name: String) -> String?,
+    private val saveKey: (name: String, key: String) -> Unit,
+) {
+
+    actual constructor() : this(Keychain::get, Keychain::set)
 
     companion object {
         private const val KEY_SIZE = 32    // AES-256
@@ -49,10 +53,8 @@ actual class CryptoProvider actual constructor() {
         private const val HMAC_SIZE = 32   // SHA-256
     }
 
-    // Deterministic encryption key derived from app secret.
-    // In production, retrieve from iOS Keychain using SecItemCopyMatching.
-    private val encryptionKey: ByteArray by lazy { deriveKey() }
-    private val hmacKey: ByteArray by lazy { deriveHmacKey() }
+    private val encryptionKey: ByteArray by lazy { getOrCreateKey("cache-encryption-key", KEY_SIZE) }
+    private val hmacKey: ByteArray by lazy { getOrCreateKey("cache-hmac-key", HMAC_SIZE) }
 
     actual fun encrypt(plaintext: String): String {
         val plaintextBytes = plaintext.encodeToByteArray()
@@ -66,11 +68,11 @@ actual class CryptoProvider actual constructor() {
         val hmac = computeHmac(ivAndCiphertext)
 
         val combined = ivAndCiphertext + hmac
-        return encodeBase64(combined)
+        return Base64.encode(combined)
     }
 
     actual fun decrypt(ciphertext: String): String {
-        val combined = decodeBase64(ciphertext)
+        val combined = Base64.decode(ciphertext)
         if (combined.size < IV_SIZE + HMAC_SIZE + 1) {
             throw IllegalStateException("Invalid ciphertext: too short")
         }
@@ -179,73 +181,8 @@ actual class CryptoProvider actual constructor() {
         return bytes
     }
 
-    /**
-     * Derive the encryption key.
-     *
-     * In production, this should fetch a key from the iOS Keychain
-     * (or generate + store one on first use via SecItemAdd).
-     * For now, uses a deterministic derivation from a fixed seed.
-     */
-    private fun deriveKey(): ByteArray {
-        val seed = "backbone-cache-encryption-key-v1"
-        return deriveBytes(seed, KEY_SIZE)
-    }
-
-    private fun deriveHmacKey(): ByteArray {
-        val seed = "backbone-cache-hmac-key-v1"
-        return deriveBytes(seed, HMAC_SIZE)
-    }
-
-    private fun deriveBytes(seed: String, size: Int): ByteArray {
-        val input = seed.encodeToByteArray()
-        val result = ByteArray(size)
-        var h1 = 0x6a09e667L
-        var h2 = 0xbb67ae85L
-        for (i in 0 until size) {
-            for (b in input) {
-                h1 = h1 * 31 + b.toLong() + i
-                h2 = h2 * 37 + b.toLong() + i
-            }
-            h1 = (h1 xor (h2 shr 16))
-            h2 = (h2 xor (h1 shr 16))
-            result[i] = (h1 and 0xFF).toByte()
-        }
-        return result
-    }
-
-    // Base64 encoding/decoding
-    private val base64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-    private fun encodeBase64(data: ByteArray): String {
-        val result = StringBuilder()
-        var i = 0
-        while (i < data.size) {
-            val b0 = data[i].toInt() and 0xFF
-            val b1 = if (i + 1 < data.size) data[i + 1].toInt() and 0xFF else 0
-            val b2 = if (i + 2 < data.size) data[i + 2].toInt() and 0xFF else 0
-            result.append(base64Chars[(b0 shr 2) and 0x3F])
-            result.append(base64Chars[((b0 shl 4) or (b1 shr 4)) and 0x3F])
-            result.append(if (i + 1 < data.size) base64Chars[((b1 shl 2) or (b2 shr 6)) and 0x3F] else '=')
-            result.append(if (i + 2 < data.size) base64Chars[b2 and 0x3F] else '=')
-            i += 3
-        }
-        return result.toString()
-    }
-
-    private fun decodeBase64(str: String): ByteArray {
-        val clean = str.replace("=", "")
-        val bytes = mutableListOf<Byte>()
-        var i = 0
-        while (i < clean.length) {
-            val b0 = base64Chars.indexOf(clean[i])
-            val b1 = if (i + 1 < clean.length) base64Chars.indexOf(clean[i + 1]) else 0
-            val b2 = if (i + 2 < clean.length) base64Chars.indexOf(clean[i + 2]) else 0
-            val b3 = if (i + 3 < clean.length) base64Chars.indexOf(clean[i + 3]) else 0
-            bytes.add(((b0 shl 2) or (b1 shr 4)).toByte())
-            if (i + 2 < clean.length) bytes.add((((b1 and 0xF) shl 4) or (b2 shr 2)).toByte())
-            if (i + 3 < clean.length) bytes.add((((b2 and 0x3) shl 6) or b3).toByte())
-            i += 4
-        }
-        return bytes.toByteArray()
+    private fun getOrCreateKey(name: String, size: Int): ByteArray {
+        loadKey(name)?.let { return Base64.decode(it) }
+        return generateSecureRandom(size).also { saveKey(name, Base64.encode(it)) }
     }
 }

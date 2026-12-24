@@ -4,6 +4,7 @@ import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.createDriver
 import id.startapp.infrastructure.network.ConnectivityMonitor
 import id.startapp.infrastructure.storage.KeyValueStorage
+import id.startapp.infrastructure.storage.Keychain
 import id.startapp.infrastructure.storage.SecureStorage
 import id.startapp.infrastructure.storage.SecureTokenStorage
 import id.startapp.infrastructure.storage.TokenStorage
@@ -13,8 +14,6 @@ import platform.Foundation.NSUserDefaults
 
 /**
  * iOS-specific DI module.
- *
- * Uses Swift KeychainHelper for secure storage via native interop.
  */
 actual val platformModule: Module = module {
     // Platform-specific storage implementations
@@ -34,99 +33,44 @@ actual val platformModule: Module = module {
 }
 
 /**
- * iOS implementation of SecureStorage using Keychain.
- *
- * Uses Swift KeychainHelper for hardware-backed secure storage.
- * The Swift implementation must be added to the iOS Xcode project:
- * see ios/iosApp/KeychainHelper.swift
+ * iOS implementation of SecureStorage using the Keychain.
  */
 class IOSSecureStorage : SecureStorage {
 
-    /**
-     * Store a value in Keychain.
-     */
-    private fun setKeychainValue(key: String, value: String): Boolean {
-        // Calls Swift function via Kotlin/Native interop
-        return KeychainHelper.set(key, value)
-    }
-
-    /**
-     * Get a value from Keychain.
-     */
-    private fun getKeychainValue(key: String): String? {
-        // Calls Swift function via Kotlin/Native interop
-        return KeychainHelper.get(key)
-    }
-
-    /**
-     * Delete a value from Keychain.
-     */
-    private fun deleteKeychainValue(key: String): Boolean {
-        return KeychainHelper.delete(key)
-    }
-
     override suspend fun storeAccessToken(token: String, lifetime: String) {
-        setKeychainValue(SecureStorage.KEY_ACCESS_TOKEN, token)
-        setKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME, lifetime)
+        Keychain.set(SecureStorage.KEY_ACCESS_TOKEN, token)
+        Keychain.set(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME, lifetime)
     }
 
-    override suspend fun getAccessToken(): String? {
-        return getKeychainValue(SecureStorage.KEY_ACCESS_TOKEN)
-    }
-
-    override suspend fun getAccessTokenLifetime(): String? {
-        return getKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
-    }
+    override suspend fun getAccessToken(): String? = Keychain.get(SecureStorage.KEY_ACCESS_TOKEN)
+    override suspend fun getAccessTokenLifetime(): String? = Keychain.get(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
 
     override suspend fun clearAccessToken() {
-        deleteKeychainValue(SecureStorage.KEY_ACCESS_TOKEN)
-        deleteKeychainValue(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
+        Keychain.delete(SecureStorage.KEY_ACCESS_TOKEN)
+        Keychain.delete(SecureStorage.KEY_ACCESS_TOKEN_LIFETIME)
     }
 
-    override suspend fun storeRefreshToken(token: String) {
-        setKeychainValue(SecureStorage.KEY_REFRESH_TOKEN, token)
-    }
+    override suspend fun storeRefreshToken(token: String) = Keychain.set(SecureStorage.KEY_REFRESH_TOKEN, token)
+    override suspend fun getRefreshToken(): String? = Keychain.get(SecureStorage.KEY_REFRESH_TOKEN)
+    override suspend fun clearRefreshToken() = Keychain.delete(SecureStorage.KEY_REFRESH_TOKEN)
 
-    override suspend fun getRefreshToken(): String? {
-        return getKeychainValue(SecureStorage.KEY_REFRESH_TOKEN)
-    }
+    override suspend fun storeOAuthToken(provider: String, token: String) =
+        Keychain.set("${SecureStorage.KEY_OAUTH_PREFIX}$provider", token)
 
-    override suspend fun clearRefreshToken() {
-        deleteKeychainValue(SecureStorage.KEY_REFRESH_TOKEN)
-    }
-
-    override suspend fun storeOAuthToken(provider: String, token: String) {
-        setKeychainValue("${SecureStorage.KEY_OAUTH_PREFIX}$provider", token)
-    }
-
-    override suspend fun getOAuthToken(provider: String): String? {
-        return getKeychainValue("${SecureStorage.KEY_OAUTH_PREFIX}$provider")
-    }
+    override suspend fun getOAuthToken(provider: String): String? =
+        Keychain.get("${SecureStorage.KEY_OAUTH_PREFIX}$provider")
 
     override suspend fun clearOAuthTokens() {
-        // Clear all OAuth tokens with known prefixes
-        val providers = listOf("google", "github", "facebook", "apple")
-        providers.forEach { provider ->
-            deleteKeychainValue("${SecureStorage.KEY_OAUTH_PREFIX}$provider")
+        listOf("google", "github", "facebook", "apple").forEach { provider ->
+            Keychain.delete("${SecureStorage.KEY_OAUTH_PREFIX}$provider")
         }
     }
 
     override suspend fun clearAll() {
-        KeychainHelper.clearAll()
+        clearAccessToken()
+        clearRefreshToken()
+        clearOAuthTokens()
     }
-}
-
-/**
- * Swift KeychainHelper bridge functions.
- *
- * These functions must be implemented in Swift (see ios/iosApp/KeychainHelper.swift).
- * The Kotlin compiler will link to the native implementations at runtime.
- */
-private object KeychainHelper {
-    external fun set(key: String, value: String): Boolean
-    external fun get(key: String): String?
-    external fun delete(key: String): Boolean
-    external fun clearAll(): Boolean
 }
 
 /**
