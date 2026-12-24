@@ -93,6 +93,18 @@ class BaseCrudApiClientTest {
     }
 
     @Test
+    fun `writes carry the idempotency key only when there is one`() = runTest {
+        val api = api(itemBody)
+        api.create(NewItem("a"), idempotencyKey = "k1")
+        api.update("1", Item("1", "a"), idempotencyKey = "k2")
+        api.patch("1", buildJsonObject { put("name", "a") }, idempotencyKey = "k3")
+        api.delete("1", idempotencyKey = "k4")
+        api.create(NewItem("a"))
+
+        assertEquals(listOf("k1", "k2", "k3", "k4", null), requests.map { it.headers["Idempotency-Key"] })
+    }
+
+    @Test
     fun `create is sent once even when the server fails`() = runTest {
         val result = api("{}", HttpStatusCode.ServiceUnavailable).create(NewItem("a"))
 

@@ -155,20 +155,23 @@ abstract class BaseCrudApiClient<E>(
      *
      * Sent once, never retried: after a timeout the record may already exist, and a second POST
      * would create it twice.
+     *
+     * [idempotencyKey], here and on the other writes, is the key the sync engine gives a queued
+     * change. The server answers a repeat with the first result instead of applying it again.
      */
-    suspend inline fun <reified I> create(input: I): Result<E> =
-        write(HttpMethod.Post, retry = false) { requestBodyJson.encodeToString(input) }
+    suspend inline fun <reified I> create(input: I, idempotencyKey: String? = null): Result<E> =
+        write(HttpMethod.Post, retry = false, idempotencyKey = idempotencyKey) { requestBodyJson.encodeToString(input) }
 
     /** Replace the record. An optional field that is null in [input] is cleared. */
-    suspend inline fun <reified I> update(id: String, input: I): Result<E> =
-        write(HttpMethod.Put, "/$id") { requestBodyJson.encodeToString(input) }
+    suspend inline fun <reified I> update(id: String, input: I, idempotencyKey: String? = null): Result<E> =
+        write(HttpMethod.Put, "/$id", idempotencyKey = idempotencyKey) { requestBodyJson.encodeToString(input) }
 
     /** Change only the named [fields]. A `JsonNull` clears its field; an absent key keeps it. */
-    suspend fun patch(id: String, fields: JsonObject): Result<E> =
-        write(HttpMethod.Patch, "/$id") { fields.toString() }
+    suspend fun patch(id: String, fields: JsonObject, idempotencyKey: String? = null): Result<E> =
+        write(HttpMethod.Patch, "/$id", idempotencyKey = idempotencyKey) { fields.toString() }
 
-    suspend fun delete(id: String): Result<Unit> =
-        call({ send(HttpMethod.Delete, "/$id", correlationId = it) }) { }
+    suspend fun delete(id: String, idempotencyKey: String? = null): Result<Unit> =
+        call({ send(HttpMethod.Delete, "/$id", idempotencyKey = idempotencyKey, correlationId = it) }) { }
 
     // ── Batch operations: all or nothing on the server, answering the affected count ──────────
 
@@ -196,9 +199,10 @@ abstract class BaseCrudApiClient<E>(
         method: HttpMethod,
         path: String = "",
         retry: Boolean = true,
+        idempotencyKey: String? = null,
         encode: () -> String,
     ): Result<E> =
-        call({ send(method, path, body = encode(), correlationId = it) }, retry) { deserializeOne(it) }
+        call({ send(method, path, body = encode(), idempotencyKey = idempotencyKey, correlationId = it) }, retry) { deserializeOne(it) }
 
     private suspend fun batch(
         method: HttpMethod,
@@ -228,10 +232,12 @@ abstract class BaseCrudApiClient<E>(
         path: String = "",
         query: Map<String, String> = emptyMap(),
         body: String? = null,
+        idempotencyKey: String? = null,
         correlationId: String,
     ): HttpResponse = httpClient.request("$basePath$path") {
         this.method = method
         header("X-Correlation-ID", correlationId)
+        idempotencyKey?.let { header("Idempotency-Key", it) }
         timeout { requestTimeoutMillis = requestTimeoutMs }
         query.forEach { (key, value) -> parameter(key, value) }
         body?.let { setBody(TextContent(it, ContentType.Application.Json)) }
