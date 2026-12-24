@@ -12,7 +12,6 @@ import platform.Network.nw_path_get_status
 import platform.Network.nw_path_is_expensive
 import platform.Network.nw_path_status_satisfied
 import platform.darwin.dispatch_queue_create
-import platform.darwin.DISPATCH_QUEUE_SERIAL
 
 /**
  * iOS implementation of ConnectivityMonitor.
@@ -26,7 +25,8 @@ actual class ConnectivityMonitor {
     actual val status: StateFlow<ConnectivityStatus> = _status.asStateFlow()
 
     private var monitor: platform.Network.nw_path_monitor_t? = null
-    private val queue = dispatch_queue_create("id.startapp.connectivity", DISPATCH_QUEUE_SERIAL)
+    // A null attribute creates a serial queue; DISPATCH_QUEUE_SERIAL is that same null in C
+    private val queue = dispatch_queue_create("id.startapp.connectivity", null)
 
     actual fun startMonitoring() {
         if (monitor != null) return

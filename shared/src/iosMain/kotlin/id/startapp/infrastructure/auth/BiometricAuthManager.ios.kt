@@ -1,9 +1,9 @@
 package id.startapp.infrastructure.auth
 
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.LocalAuthentication.LAContext
 import platform.LocalAuthentication.LAPolicyDeviceOwnerAuthenticationWithBiometrics
-import platform.Foundation.NSError
 import kotlin.coroutines.resume
 
 /**
@@ -12,6 +12,7 @@ import kotlin.coroutines.resume
  * Uses LAContext (LocalAuthentication framework) for Face ID / Touch ID.
  * Face ID requires NSFaceIDUsageDescription in Info.plist.
  */
+@OptIn(ExperimentalForeignApi::class)
 actual class BiometricAuthManager actual constructor() {
 
     actual fun isAvailable(): Boolean {
