@@ -142,8 +142,8 @@ Define flags in [`FeatureFlag.kt`](../shared/src/commonMain/kotlin/id/startapp/i
 
 ## Crypto
 
-`CryptoProvider` (expect/actual) encrypts with a key held in the platform keystore. `RecordCipher` uses it inside `CacheDao`, `OutboxDao` and `ConflictDao`, so every cached record, unsent change and conflict copy is encrypted, whatever its type.
+`CryptoProvider` (expect/actual) encrypts with a key held in the platform keystore. `RecordCipher` uses it inside `CacheDao`, `OutboxDao` and `ConflictDao`, so every cached record, unsent change and conflict copy is encrypted, whatever its type. `UserProfileCache` uses it for the signed-in user's profile.
 
 - **Encryption fails:** the DAO throws and stores nothing. A record is then simply not cached, and queuing a change reports the error.
 - **Decryption fails:** a cached record counts as a cache miss. An unsent change is retried on later syncs and then marked as failed. If the key is lost, unsent changes cannot be recovered.
-- **Not encrypted:** cache keys, record ids, record types and timestamps; tables an app adds itself, such as the demo `todo`; and the signed-in user's cached profile, which is in `KeyValueStorage`.
+- **Not encrypted:** cache keys, record ids, record types and timestamps; and tables an app adds itself, such as the demo `todo`.

@@ -2,7 +2,6 @@ package id.startapp.infrastructure.sync
 
 import id.startapp.domain.types.Result
 import id.startapp.infrastructure.crypto.FakeCrypto
-import id.startapp.infrastructure.crypto.RecordCipher
 import id.startapp.infrastructure.database.DatabaseManager
 import id.startapp.infrastructure.database.dao.CacheDao
 import id.startapp.infrastructure.database.dao.ConflictDao
@@ -20,7 +19,7 @@ class SyncTestBed {
 
     val storage = FakeKeyValueStorage()
     val crypto = FakeCrypto()
-    private val cipher = RecordCipher(crypto::encrypt, crypto::decrypt)
+    val cipher = crypto.cipher()
     val outboxDao = OutboxDao(cipher)
     val cacheDao = CacheDao(cipher)
     val conflictDao = ConflictDao(cipher)

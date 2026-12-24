@@ -30,7 +30,7 @@ class SignInDataOwnershipTest {
     private val bed = SyncTestBed()
     private val api = FakeAuthApiClientForRepo()
     private val tokens = FakeTokenStorage()
-    private val profiles = UserProfileCache(bed.storage)
+    private val profiles = UserProfileCache(bed.storage, bed.cipher)
     private val repository = AuthRepositoryImpl(
         authApiClient = api,
         tokenStorage = tokens,
