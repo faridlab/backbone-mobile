@@ -159,6 +159,10 @@ kotlin {
 
         val iosTest by creating {
             dependsOn(commonTest)
+            dependencies {
+                // Runs composables without a device; on Android this needs one, so only here.
+                implementation(libs.compose.ui.test)
+            }
             iosArm64Test.dependsOn(this)
             iosSimulatorArm64Test.dependsOn(this)
         }

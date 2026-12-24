@@ -51,6 +51,7 @@ internal val englishWords: Map<String, String> = mapOf(
     "common.cancel" to "Cancel",
     "common.clear" to "Clear",
     "common.clear_search" to "Clear search",
+    "common.close" to "Close",
     "common.collapse" to "Collapse",
     "common.expand" to "Expand",
     "common.hide_password" to "Hide password",

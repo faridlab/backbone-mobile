@@ -209,3 +209,19 @@ AppShell(
 A settings item's `screen` is a `ScreenOpener`, as a tab's is; its `onClose` returns to Account. Its
 id is kept in the saved navigation state. An item with a `permission` is hidden from a user without
 it, and a section with no item left is not shown. The labels are words, added as for a tab.
+
+## Building blocks for screens
+
+### Window width
+
+`currentWindowWidthClass()` is `Compact` below 600dp, `Medium` below 840dp and `Expanded` from
+there. `WindowWidthClass.of(width)` does the same for a width measured in a layout. It is the
+window's width, not the device's kind, so split screens follow too.
+
+### Adaptive sheet
+
+`AdaptiveSheet(title, onDismiss, wideStyle, actions) { content }` is a bottom sheet on a compact
+window. On a wider one it is a dialog, or with `AdaptiveSheetStyle.Side` a sheet along the end edge.
+It has a close button, content that scrolls (so no lazy list inside) and an optional row of actions
+that stays at the bottom. It is open for as long as it is composed. Keep what the person typed
+outside it: a change of form drops what the content only remembers.
