@@ -7,17 +7,14 @@ import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
 import id.startapp.application.usecases.auth.RegisterUseCase
 import id.startapp.infrastructure.database.DatabaseManager
-import id.startapp.infrastructure.di.databaseModule
-import id.startapp.infrastructure.di.networkModule
-import id.startapp.infrastructure.di.presentationModule
-import id.startapp.infrastructure.di.repositoryModule
-import id.startapp.infrastructure.di.useCaseModule
+import id.startapp.infrastructure.di.sharedModules
 import id.startapp.infrastructure.repository.FakeKeyValueStorage
 import id.startapp.infrastructure.repository.FakeTokenStorage
 import id.startapp.infrastructure.storage.KeyValueStorage
 import id.startapp.infrastructure.storage.TokenStorage
 import id.startapp.infrastructure.sync.createInMemoryDriver
 import id.startapp.infrastructure.sync.createOnlineConnectivityMonitor
+import id.startapp.presentation.screens.home.HomeResources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,6 +27,7 @@ import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
@@ -49,7 +47,7 @@ class CreateRootComponentTest {
             single { createOnlineConnectivityMonitor() }
         }
         startKoin {
-            modules(platform, databaseModule, networkModule, repositoryModule, useCaseModule, presentationModule)
+            modules(sharedModules + platform)
         }
     }
 
@@ -67,6 +65,16 @@ class CreateRootComponentTest {
         lifecycle.resume()
 
         assertIs<RootComponent.Child.Login>(root.stack.value.active.instance)
+        lifecycle.destroy()
+    }
+
+    @Test
+    fun `Home offers the registered resources and can open one`() {
+        val resources = KoinPlatform.getKoin().get<HomeResources>()
+        assertEquals(listOf("todo"), resources.entries.map { it.id })
+
+        val lifecycle = LifecycleRegistry()
+        assertNotNull(resources.opener).open(DefaultComponentContext(lifecycle), "todo", { null }, onClose = {})
         lifecycle.destroy()
     }
 

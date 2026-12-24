@@ -25,8 +25,7 @@ class SyncTestBed {
     private val stateHolder = SyncStateHolder(createOnlineConnectivityMonitor(), outboxDao, conflictDao)
     val outbox = OutboxManager(outboxDao, createOnlineConnectivityMonitor(), storage, eventBus, stateHolder)
     val engine = SyncEngine(outbox, conflictDao, SyncHistoryDao(), registry, storage, stateHolder, eventBus)
-    val localUserData =
-        LocalUserData(engine, cacheDao, outboxDao, conflictDao, registry, storage, stateHolder)
+    val localUserData = LocalUserData(engine, registry, storage, stateHolder)
 
     fun close() = DatabaseManager.close()
 

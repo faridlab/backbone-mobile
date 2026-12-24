@@ -49,8 +49,8 @@ import id.startapp.infrastructure.sync.SyncStateHolder
 import id.startapp.infrastructure.sync.SyncWorker
 import id.startapp.infrastructure.sync.VersionTracker
 import id.startapp.presentation.resource.ResourceRegistry
+import id.startapp.presentation.resource.toHomeResources
 import id.startapp.presentation.resource.todoResource
-import id.startapp.presentation.screens.home.HomeResources
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
@@ -65,16 +65,7 @@ import org.koin.dsl.module
 fun initKoin(config: KoinAppDeclaration = {}) {
     startKoin {
         config()
-        modules(
-            platformModule,
-            storageModule,
-            databaseModule,
-            networkModule,
-            repositoryModule,
-            useCaseModule,
-            resourceModule,
-            presentationModule,
-        )
+        modules(sharedModules + platformModule)
     }
 }
 
@@ -96,7 +87,7 @@ val databaseModule = module {
     single { OutboxManager(outboxDao = get(), connectivityMonitor = get(), keyValueStorage = get(), appEventBus = get(), syncStateHolder = get()) }
     single { SyncEntityRegistry() }
     single { SyncEngine(outboxManager = get(), conflictDao = get(), syncHistoryDao = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get(), appEventBus = get()) }
-    single { LocalUserData(syncEngine = get(), cacheDao = get(), outboxDao = get(), conflictDao = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
+    single { LocalUserData(syncEngine = get(), entityRegistry = get(), keyValueStorage = get(), syncStateHolder = get()) }
     single { SyncWorker(cacheDao = get(), syncEngine = get()) }
     single { VersionTracker(cacheDao = get()) }
     single { CryptoProvider() }
@@ -177,6 +168,17 @@ val resourceModule = module {
 }
 
 val presentationModule = module {
-    // The resources Home offers and how one is opened. An app fills this in.
-    single { HomeResources() }
+    // Home offers every registered resource the user may read.
+    single { get<ResourceRegistry>().toHomeResources() }
 }
+
+/** Everything the app registers itself, on every platform. */
+internal val sharedModules = listOf(
+    storageModule,
+    databaseModule,
+    networkModule,
+    repositoryModule,
+    useCaseModule,
+    resourceModule,
+    presentationModule,
+)
