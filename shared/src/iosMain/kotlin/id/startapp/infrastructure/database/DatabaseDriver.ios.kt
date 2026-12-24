@@ -3,24 +3,16 @@ package id.startapp.infrastructure.database
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import app.cash.sqldelight.db.SqlDriver
 import id.startapp.AppDatabase
-import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSHomeDirectory
 
 /**
  * Actual implementation of createDriver for iOS.
  *
  * This matches the expect function in DatabaseManager.kt.
  */
-@OptIn(ExperimentalForeignApi::class)
-actual fun createDriver(): SqlDriver {
-    val documentsDirectory = NSHomeDirectory()
-    val databasePath = "$documentsDirectory/backbone.db"
-
-    return NativeSqliteDriver(
-        schema = AppDatabase.Schema,
-        name = databasePath
-    )
-}
+actual fun createDriver(): SqlDriver =
+    // A plain file name: the native driver rejects paths and keeps the file in the app's
+    // Application Support folder.
+    NativeSqliteDriver(schema = AppDatabase.Schema, name = "backbone.db")
 
 /**
  * iOS implementation of transaction execution.
