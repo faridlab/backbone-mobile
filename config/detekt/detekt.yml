@@ -70,6 +70,8 @@ naming:
   FunctionNaming:
     active: true
     functionPattern: '[a-z][a-zA-Z0-9]*'
+    # Composables that emit UI are named like types, by Compose convention.
+    ignoreAnnotated: ['Composable']
 
   VariableNaming:
     active: true

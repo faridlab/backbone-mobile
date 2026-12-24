@@ -9,7 +9,6 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.compose)
     alias(libs.plugins.sqldelight)
-    // 10B — static analysis for generated code quality gates
     alias(libs.plugins.detekt)
 }
 
@@ -196,10 +195,13 @@ sqldelight {
     linkSqlite = true
 }
 
-// ── 10B — Detekt configuration ───────────────────────────────────────────────
+// ── Detekt configuration ────────────────────────────────────────────────────
 
 detekt {
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    // Findings that existed when the gate was switched on. Only new ones fail the build; after
+    // fixing old ones, refresh the list with ./gradlew :shared:detektBaseline.
+    baseline = rootProject.file("config/detekt/baseline.xml")
     buildUponDefaultConfig = false
     allRules = false
     source.setFrom(
@@ -209,20 +211,14 @@ detekt {
     )
 }
 
-// ── 10B — Generated file size gate ──────────────────────────────────────────
+// ── Generated file size gate ────────────────────────────────────────────────
 //
-// After Phase 0–1 composition every generated Kotlin file is a thin delegator
-// (~40–150 lines). This task scans all .kt files that do NOT contain the
-// // <<< CUSTOM marker and fails if any exceeds MAX_GENERATED_LINES.
+// Generated Kotlin files are thin delegators to shared base classes (about 40 to 150 lines).
+// A much longer one means the generator ran with old templates that inline everything. Only
+// files under a generated/ folder count; hand-written files have no such limit. A generated
+// file that carries hand-written code in a "// <<< CUSTOM" zone is also left out.
 //
-// How it catches the problem:
-//   1. Developer removes // <<< CUSTOM from a generated file.
-//   2. Generator re-runs and writes back the pre-composition 700-line version.
-//   3. This task fails the build with a clear path + line count.
-//
-// The threshold is deliberately generous (250 lines) to accommodate module-level
-// files (NavConfig, DeepLinks, SyncHandler) while still catching pre-composition
-// bloat (670–870 lines).
+// 250 lines leaves room for the module-level files (NavConfig, DeepLinks, SyncHandler).
 
 tasks.register("checkGeneratedFileSizes") {
     description = "Fail if any generated .kt file exceeds the post-composition line threshold."
@@ -238,10 +234,8 @@ tasks.register("checkGeneratedFileSizes") {
 
         sourceRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .filter { file ->
-                // Only check generated files — custom files are excluded
-                !file.readText().contains("// <<< CUSTOM")
-            }
+            .filter { "generated" in it.relativeTo(sourceRoot).invariantSeparatorsPath.split("/") }
+            .filter { !it.readText().contains("// <<< CUSTOM") }
             .forEach { file ->
                 val lineCount = file.readLines().size
                 if (lineCount > maxLines) {
@@ -249,7 +243,7 @@ tasks.register("checkGeneratedFileSizes") {
                         "OVERSIZED GENERATED FILE: ${file.relativeTo(projectDir)} " +
                         "has $lineCount lines (max $maxLines). " +
                         "If this file contains custom code, add '// <<< CUSTOM' to preserve it on regeneration. " +
-                        "Otherwise re-run the generator with the Phase 1 composition templates."
+                        "Otherwise re-run the generator with its current templates."
                     )
                     violations++
                 }
