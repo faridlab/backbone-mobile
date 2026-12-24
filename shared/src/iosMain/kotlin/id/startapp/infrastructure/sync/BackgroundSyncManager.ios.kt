@@ -1,85 +1,71 @@
 package id.startapp.infrastructure.sync
 
+import id.startapp.core.logging.AppLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatform
+import kotlin.time.Duration.Companion.minutes
+
 /**
  * iOS implementation of BackgroundSyncManager.
  *
- * Logs sync operations to console in development.
- * To activate production background sync:
- * 1. Add "Permitted background task scheduler identifiers" to Info.plist:
- *    id.startapp.sync.refresh
- * 2. Register task in AppDelegate didFinishLaunchingWithOptions:
- *    BGTaskScheduler.shared.register(forTaskWithIdentifier: "id.startapp.sync.refresh")
- * 3. Replace println calls with BGTaskScheduler API calls:
- *    - BGAppRefreshTaskRequest for periodic sync
- *    - BGProcessingTaskRequest for longer sync operations
+ * Syncs inside the running app. Syncing while the app is suspended needs a BGAppRefreshTask, which
+ * is not set up: its identifier goes in Info.plist and it is registered in the AppDelegate.
+ *
+ * Call it from the main thread. Dependency injection must have started before the first sync runs.
  */
 actual object BackgroundSyncManager {
+
+    private val logger = AppLogger.withTag("BackgroundSyncManager")
+
+    // Not tied to a screen: leaving one must not cut off a change that is being sent.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var periodic: Job? = null
+    private var immediate: Job? = null
 
     private var _isInitialized: Boolean = false
     actual val isInitialized: Boolean get() = _isInitialized
 
-    actual val isSyncScheduled: Boolean
-        get() = _isSyncScheduled
-
-    private var _isSyncScheduled: Boolean = false
-    private var debugMode: Boolean = false
+    actual val isSyncScheduled: Boolean get() = periodic?.isActive == true
 
     actual fun init(isDebug: Boolean) {
-        if (isInitialized) return
-        debugMode = isDebug
-
-        // Production: BGTaskScheduler registration happens in Swift AppDelegate
-        // BGTaskScheduler.shared.register(
-        //     forTaskWithIdentifier: "id.startapp.sync.refresh",
-        //     using: nil
-        // ) { task in
-        //     self.handleAppRefresh(task: task as! BGAppRefreshTask)
-        // }
-
         _isInitialized = true
-        if (isDebug) {
-            println("BackgroundSyncManager: Initialized (iOS)")
-        }
     }
 
     actual fun schedulePeriodicSync(intervalMinutes: Int) {
-        if (!isInitialized) return
-
-        // Production: Schedule BGAppRefreshTask
-        //
-        // let request = BGAppRefreshTaskRequest(identifier: "id.startapp.sync.refresh")
-        // request.earliestBeginDate = Date(timeIntervalSinceNow: Double(intervalMinutes * 60))
-        // try BGTaskScheduler.shared.submit(request)
-
-        _isSyncScheduled = true
-        if (debugMode) {
-            println("BackgroundSyncManager: Periodic sync scheduled every ${intervalMinutes}min (iOS)")
+        if (!isInitialized || isSyncScheduled) return
+        periodic = scope.launch {
+            while (isActive) {
+                delay(intervalMinutes.minutes)
+                sync("auto")
+            }
         }
     }
 
     actual fun cancelPeriodicSync() {
-        if (!isInitialized) return
-
-        // Production: BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: "id.startapp.sync.refresh")
-
-        _isSyncScheduled = false
-        if (debugMode) {
-            println("BackgroundSyncManager: Periodic sync cancelled (iOS)")
-        }
+        periodic?.cancel()
+        periodic = null
     }
 
     actual fun requestImmediateSync() {
-        if (!isInitialized) return
+        if (!isInitialized || immediate?.isActive == true) return
+        immediate = scope.launch { sync("on_connect") }
+    }
 
-        // Production: Use BGProcessingTaskRequest for immediate sync
-        //
-        // let request = BGProcessingTaskRequest(identifier: "id.startapp.sync.process")
-        // request.requiresNetworkConnectivity = true
-        // request.requiresExternalPower = false
-        // try BGTaskScheduler.shared.submit(request)
-
-        if (debugMode) {
-            println("BackgroundSyncManager: Immediate sync requested (iOS)")
+    @Suppress("TooGenericExceptionCaught") // An exception that escaped here would end the app.
+    private suspend fun sync(triggerType: String) {
+        try {
+            KoinPlatform.getKoin().get<SyncWorker>().performSync(triggerType)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.e(e) { "Sync failed" }
         }
     }
 }

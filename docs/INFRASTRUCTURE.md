@@ -75,7 +75,7 @@ Never write a token to `KeyValueStorage`. Never write a large blob to `SecureSto
 Offline-first pattern, driven by three pieces:
 
 1. **`OutboxManager`** — when a mutation happens while offline, it's added to `SyncOutboxQueries` instead of being sent. When connectivity returns, `SyncEngine` drains it.
-2. **`SyncEngine`** — wakes on connectivity change or timer, dispatches each outbox row to the `SyncHandler` registered for that entity type via `SyncEntityRegistry`.
+2. **`SyncEngine`** — runs when a signed-in user opens the app or returns to it, signs in or gets the connection back, and every 15 minutes. It dispatches each outbox row to the `SyncHandler` registered for that entity type via `SyncEntityRegistry`.
 3. **`SyncEntityRegistry`** — an empty registry in the skeleton. Modules call `register(MyEntitySyncHandler(...))` at startup.
 
 Entries go out most urgent first (lowest priority number), but changes to one record always keep their order. Each push carries a key that stays the same when the entry is sent again: override the `push(..., idempotencyKey)` overload in your handler and send the key as the `Idempotency-Key` header, or a lost response can make the server apply a change twice.
@@ -88,7 +88,7 @@ What a refused push does to its entry:
 
 `LocalUserData.clear()` deletes the entity cache, the outbox, the recorded conflicts and the last pull times. Logout calls it, so **changes that were not sent yet are lost at logout**. Sync or warn the user first if your app must keep them. Tables a module adds are not covered.
 
-`SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS has no background sync yet: `BackgroundSyncManager.ios.kt` only logs.
+`SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. On iOS the periodic sync runs only while the app is running; syncing while it is suspended needs a `BGAppRefreshTask`, which is not set up. A change queued while online waits for the next of these moments, unless the app calls `BackgroundSyncManager.requestImmediateSync()` itself.
 
 `SyncStateHolder` exposes a `StateFlow<SyncState>` that UI can `collectAsState()` to show pending counts and spinners.
 

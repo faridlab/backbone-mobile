@@ -3,12 +3,10 @@ package id.startapp.infrastructure.sync
 /**
  * Cross-platform background sync manager.
  *
- * Schedules periodic data synchronization in the background to keep
- * local cache up-to-date. Platform implementations use native scheduling APIs.
+ * Runs a sync periodically and on request.
  *
- * To activate production background sync:
- * - Android: Enable WorkManager in build.gradle.kts dependencies
- * - iOS: Register BGAppRefreshTask in Info.plist and AppDelegate
+ * - Android: WorkManager, also while the app is closed
+ * - iOS: only while the app is running; iOS suspends it soon after it leaves the screen
  */
 expect object BackgroundSyncManager {
 
@@ -38,7 +36,7 @@ expect object BackgroundSyncManager {
     fun cancelPeriodicSync()
 
     /**
-     * Request an immediate one-time sync.
+     * Request an immediate one-time sync. Does nothing while an earlier request is still to finish.
      */
     fun requestImmediateSync()
 }

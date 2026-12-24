@@ -41,6 +41,6 @@ class BackboneSyncWorker(
 
     companion object {
         const val SYNC_WORK_NAME = "backbone_periodic_sync"
-        const val IMMEDIATE_SYNC_TAG = "backbone_immediate_sync"
+        const val IMMEDIATE_SYNC_NAME = "backbone_immediate_sync"
     }
 }

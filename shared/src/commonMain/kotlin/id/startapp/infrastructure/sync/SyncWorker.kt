@@ -11,7 +11,7 @@ import kotlinx.datetime.Clock
  * or falls back to basic cache cleanup if the engine is not available.
  *
  * Called by platform-specific background task implementations
- * (WorkManager on Android, BGTaskScheduler on iOS).
+ * (WorkManager on Android, a coroutine in the running app on iOS).
  */
 class SyncWorker(
     private val cacheDao: CacheDao,
