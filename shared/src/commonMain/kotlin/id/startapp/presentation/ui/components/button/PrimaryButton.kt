@@ -16,9 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import id.startapp.presentation.shell.buttonShape
+import id.startapp.presentation.shell.mainActionColors
 import id.startapp.presentation.ui.theme.BackboneShapes
 
 /**
@@ -51,6 +51,7 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val action = mainActionColors()
 
     Button(
         onClick = onClick,
@@ -58,16 +59,16 @@ fun PrimaryButton(
         enabled = enabled,
         interactionSource = interactionSource,
         colors = ButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            containerColor = action.container,
+            contentColor = action.content,
+            disabledContainerColor = action.container.copy(alpha = 0.12f),
             disabledContentColor = Color.White.copy(alpha = 0.38f)
         ),
         contentPadding = PaddingValues(
             horizontal = 24.dp,
             vertical = 12.dp
         ),
-        shape = RoundedCornerShape(BackboneShapes.Full.dp)
+        shape = buttonShape(RoundedCornerShape(BackboneShapes.Full.dp))
     ) {
         ButtonContent(text, leading, trailing)
     }
@@ -103,7 +104,7 @@ fun PrimaryButton(
             horizontal = 24.dp,
             vertical = 12.dp
         ),
-        shape = RoundedCornerShape(BackboneShapes.Full.dp)
+        shape = buttonShape(RoundedCornerShape(BackboneShapes.Full.dp))
     ) {
         ButtonContent(text, leading, trailing)
     }
@@ -121,11 +122,7 @@ private fun RowScope.ButtonContent(
     leading?.invoke()
     Text(
         text = text,
-        style = TextStyle(
-            fontSize = MaterialTheme.typography.labelLarge.fontSize,
-            fontWeight = FontWeight.Medium,
-            lineHeight = MaterialTheme.typography.labelLarge.lineHeight
-        )
+        style = MaterialTheme.typography.labelLarge
     )
     trailing?.invoke()
 }

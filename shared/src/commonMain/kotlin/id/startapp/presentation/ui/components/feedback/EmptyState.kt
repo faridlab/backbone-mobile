@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.startapp.presentation.shell.buttonShape
+import id.startapp.presentation.shell.mainButtonColors
 import id.startapp.presentation.ui.theme.BackboneDimensions
 
 /**
@@ -91,9 +93,8 @@ fun EmptyState(
             if (actionLabel != null && onAction != null) {
                 Button(
                     onClick = onAction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    colors = mainButtonColors(),
+                    shape = buttonShape(ButtonDefaults.shape)
                 ) {
                     Text(actionLabel)
                 }
@@ -143,9 +144,8 @@ fun EmptyListState(
         if (actionLabel != null && onAction != null) {
             Button(
                 onClick = onAction,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
+                colors = mainButtonColors(),
+                shape = buttonShape(ButtonDefaults.shape)
             ) {
                 Text(actionLabel)
             }
@@ -196,9 +196,8 @@ fun SuccessEmptyState(
             if (actionLabel != null && onAction != null) {
                 Button(
                     onClick = onAction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    colors = mainButtonColors(),
+                    shape = buttonShape(ButtonDefaults.shape)
                 ) {
                     Text(actionLabel)
                 }

@@ -18,12 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import id.startapp.presentation.appearance.SystemBarsAppearance
+import id.startapp.presentation.appearance.ThemeMode
 import id.startapp.presentation.screens.auth.AuthScreen
 import id.startapp.presentation.screens.main.MainScreen
 import id.startapp.presentation.screens.onboarding.OnboardingScreen
 import id.startapp.presentation.shell.Brand
+import id.startapp.presentation.shell.BrandTheme
 import id.startapp.presentation.ui.components.feedback.LoadingIndicator
-import id.startapp.presentation.ui.theme.BackboneTheme
 import id.startapp.presentation.words.LocalWords
 
 /** The whole user interface, shared by every platform. */
@@ -31,17 +32,14 @@ import id.startapp.presentation.words.LocalWords
 fun App(root: RootComponent) {
     // Nothing is drawn until the saved appearance is read, so that no other colours flash first.
     val mode = root.appearance.choice.collectAsState().value ?: return
-    val dark = mode.isDark(isSystemInDarkTheme())
-    SystemBarsAppearance(mode, dark)
+    val shownMode = if (root.brand.lightOnly) ThemeMode.Light else mode
+    val dark = shownMode.isDark(isSystemInDarkTheme())
+    SystemBarsAppearance(shownMode, dark)
     val choice by root.words.choice.collectAsState()
     val language = root.words.language(choice)
     val translator = remember(language) { root.words.translator(language) }
     CompositionLocalProvider(LocalWords provides translator) {
-        BackboneTheme(
-            darkTheme = dark,
-            lightColors = root.brand.lightColors,
-            darkColors = root.brand.darkColors,
-        ) {
+        BrandTheme(root.brand, dark) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Children(stack = root.stack) { created ->
                     when (val child = created.instance) {

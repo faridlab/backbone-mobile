@@ -80,7 +80,7 @@ read, so anything else is reached from there.
 | Part | What it does |
 |---|---|
 | Profile | Name, email and the product's rows. Read only. Without a profile from the service it says so |
-| Appearance | Follow the device, light or dark; saved on the device |
+| Appearance | Follow the device, light or dark; saved on the device. Not shown for a light-only brand |
 | Language | Follow the device, English or Indonesian; saved on the device |
 | Security | Change password, two-factor sign-in where the product names its routes, and sign out everywhere |
 | Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
@@ -131,8 +131,49 @@ A product replaces the one `AppShell` definition from `productModule`
 and in Koin a later definition replaces an earlier one. Do not add the definition through
 `initKoin { modules(...) }`: those modules load first and lose to the skeleton's.
 
-`AppShell` holds the brand (name, logo, light and dark colours), the tabs, the intro pages, the
+`AppShell` holds the brand (see [Look](#look)), the tabs, the intro pages, the
 inbox switch, which screens Login leads to and what Account shows of the product's.
+
+## Look
+
+`AppShell(brand = Brand(...))` sets how the app looks, on the skeleton's own screens too. Whatever is
+left out keeps the skeleton's look.
+
+| `Brand` | Changes | Default |
+|---|---|---|
+| `lightColors`, `darkColors` | The colour schemes | The skeleton's |
+| `lightOnly` | Keeps the app light and takes the appearance choice off Account | off |
+| `typography` | All text styles. Composable, so it can use fonts from Compose resources | The system font |
+| `shapes` | `medium` rounds text fields, `extraLarge` sheets and dialogs, `small` outlined buttons | Material's |
+| `buttonShape` | The shape of the filled and outlined buttons | Pill, `shapes.small` when outlined |
+| `lightAction`, `darkAction` | Container and content colour of the filled main buttons, apart from `primary`, which links and focused fields keep | `primary` |
+
+`lightAction` and `darkAction` reach `PrimaryButton`, the onboarding button and the buttons of the
+empty and error states. The printer, tree and discount code widgets keep colours of their own. A
+product chooses colours that read on each other.
+
+```kotlin
+AppShell(
+    brand = Brand(
+        name = "Sample",
+        lightOnly = true,
+        lightColors = sampleColors, // primary stays for links and focus
+        typography = { sampleTypography() },
+        buttonShape = RoundedCornerShape(12.dp),
+        lightAction = ActionColors(container = accent, content = Color.White),
+    ),
+)
+```
+
+### App name and launcher icon
+
+`Brand(name)` is the name inside the app. The name and icon on the device belong to each platform,
+and a product replaces them in its clone:
+
+| | Android | iOS |
+|---|---|---|
+| Name | `app_name` in `android/src/main/res/values/strings.xml` | `CFBundleDisplayName` in `ios/iosApp/Info.plist` |
+| Icon | `ic_launcher*` in `android/src/main/res/mipmap-*` | `ios/iosApp/Assets.xcassets/AppIcon.appiconset` |
 
 ## Home tab
 

@@ -1,6 +1,5 @@
 package id.startapp.presentation.shell
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.domain.auth.entity.User
@@ -76,19 +75,6 @@ class AuthOptions(
     val register: Boolean = false,
     val passwordReset: Boolean = true,
     val termsUrl: String? = null,
-)
-
-/**
- * @property name shown while the app starts
- * @property logo drawn above the name while the app starts
- * @property lightColors replaces the skeleton's light colours
- * @property darkColors replaces the skeleton's dark colours
- */
-class Brand(
-    val name: String = "Backbone",
-    val logo: (@Composable () -> Unit)? = null,
-    val lightColors: ColorScheme? = null,
-    val darkColors: ColorScheme? = null,
 )
 
 /**

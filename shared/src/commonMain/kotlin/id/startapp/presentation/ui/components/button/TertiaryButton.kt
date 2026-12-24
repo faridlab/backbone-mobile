@@ -15,8 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
 /**
@@ -66,11 +65,7 @@ fun TertiaryButton(
         }
         Text(
             text = text,
-            style = TextStyle(
-                fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                fontWeight = FontWeight.Medium,
-                lineHeight = MaterialTheme.typography.labelLarge.lineHeight
-            )
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
@@ -115,11 +110,7 @@ fun TertiaryButton(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = text,
-                style = TextStyle(
-                    fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = MaterialTheme.typography.labelLarge.lineHeight
-                )
+                style = MaterialTheme.typography.labelLarge
             )
         }
     }
@@ -154,12 +145,7 @@ fun LinkButton(
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                fontWeight = FontWeight.Medium,
-                lineHeight = MaterialTheme.typography.labelLarge.lineHeight,
-                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-            )
+            style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline)
         )
     }
 }
