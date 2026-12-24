@@ -49,8 +49,10 @@ object ApiConfig {
 
         /**
          * Whether [url] is an auth endpoint that is called without a session. Its 401 means "these
-         * credentials were refused", not "the access token expired".
+         * credentials were refused", not "the access token expired". The profile and a person's own
+         * two-factor settings need the session, also when a service mounts them under the auth path.
          */
-        fun isPublic(url: String): Boolean = isAuthUrl(url) && url != ME
+        fun isPublic(url: String): Boolean =
+            isAuthUrl(url) && url != ME && ("/mfa" !in url || "/login/mfa" in url)
     }
 }

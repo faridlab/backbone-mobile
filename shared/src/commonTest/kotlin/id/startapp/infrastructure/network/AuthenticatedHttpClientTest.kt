@@ -185,4 +185,13 @@ class AuthenticatedHttpClientTest {
         assertTrue(events.isEmpty())
         assertTrue(logged.none { "newSecret1" in it || "refresh-1" in it })
     }
+
+    @Test
+    fun `two-factor routes mounted under the auth path still carry the session`() = runTest {
+        storage.storedToken = AuthToken("fresh", "refresh-1", expiresIn = 900)
+
+        val response = client().get("${ApiConfig.baseUrl}/auth/mfa")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
 }
