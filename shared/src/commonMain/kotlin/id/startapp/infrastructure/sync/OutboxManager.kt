@@ -143,13 +143,10 @@ class OutboxManager(
     }
 
     /**
-     * Retry all failed entries by resetting them to pending.
+     * Put all failed entries back in the queue with all their retries.
      */
     fun retryAllFailed() {
-        val failed = outboxDao.getByStatus("failed")
-        for (entry in failed) {
-            outboxDao.incrementRetry(entry.id)
-        }
+        outboxDao.returnFailedToPending()
         syncStateHolder.refreshCounts()
     }
 

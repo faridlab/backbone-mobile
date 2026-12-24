@@ -99,6 +99,13 @@ class OutboxDao(private val cipher: RecordCipher) {
     }
 
     /**
+     * Put every failed entry back to pending with its retries restored.
+     */
+    fun returnFailedToPending() {
+        queries.returnFailedToPending()
+    }
+
+    /**
      * Increment retry count and reset to pending.
      */
     fun incrementRetry(id: String) {

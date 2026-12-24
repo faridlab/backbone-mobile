@@ -175,6 +175,50 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `an ended session keeps every change until the user has signed in again`() =
+        keepsChangesWhile(NetworkError.Unauthorized())
+
+    @Test
+    fun `a rate limit keeps every change until the server accepts requests again`() =
+        keepsChangesWhile(NetworkError.TooManyRequests(retryAfterSeconds = 60))
+
+    /** The server refuses every request with [refusal] for more syncs than an entry has retries. */
+    private fun keepsChangesWhile(refusal: NetworkError) = runTest {
+        var refusing = true
+        val handler = FakeSyncHandler {
+            if (refusing) Result.Error(refusal) else Result.Success(PushResult())
+        }.also(bed.registry::register)
+        bed.queue("a")
+        bed.queue("b")
+
+        repeat(10) { bed.engine.performFullSync() }
+        assertEquals(List(10) { "a" }, handler.pushed.map { it.entityId })
+        assertEquals(listOf<String?>("pending", "pending"), listOf(bed.statusOf("a"), bed.statusOf("b")))
+
+        refusing = false
+        handler.pushed.clear()
+        bed.engine.performFullSync()
+        assertEquals(listOf("a", "b"), handler.pushed.map { it.entityId })
+    }
+
+    @Test
+    fun `a change that used up its retries is sent after the user retries it`() = runTest {
+        var broken = true
+        FakeSyncHandler {
+            if (broken) Result.Error(NetworkError.ServerError(500)) else Result.Success(PushResult())
+        }.also(bed.registry::register)
+        bed.queue("a")
+        repeat(5) { bed.engine.performFullSync() }
+        assertEquals("failed", bed.statusOf("a"))
+
+        broken = false
+        bed.outbox.retryAllFailed()
+        bed.engine.performFullSync()
+
+        assertEquals(0, bed.outboxDao.countPending())
+    }
+
+    @Test
     fun `a handler that throws does not block the entries behind it`() = runTest {
         val handler = FakeSyncHandler { push ->
             check(push.entityId != "broken")

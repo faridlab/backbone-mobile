@@ -80,6 +80,12 @@ Offline-first pattern, driven by three pieces:
 
 Entries go out most urgent first (lowest priority number), but changes to one record always keep their order. Each push carries a key that stays the same when the entry is sent again: override the `push(..., idempotencyKey)` overload in your handler and send the key as the `Idempotency-Key` header, or a lost response can make the server apply a change twice.
 
+What a refused push does to its entry:
+
+- **Offline, session ended (401) or rate limited (429):** the engine stops sending and keeps the whole queue, without using up a retry.
+- **Timeout or server fault (5xx):** the entry is retried, and marked as failed after five tries.
+- **Any other refusal:** the entry is marked as failed at once. `OutboxManager.retryAllFailed()` queues failed entries again with all their retries.
+
 `LocalUserData.clear()` deletes the entity cache, the outbox, the recorded conflicts and the last pull times. Logout calls it, so **changes that were not sent yet are lost at logout**. Sync or warn the user first if your app must keep them. Tables a module adds are not covered.
 
 `SyncWorker` (Android WorkManager) triggers periodic reconciliation even when the app is backgrounded. iOS has no background sync yet: `BackgroundSyncManager.ios.kt` only logs.
