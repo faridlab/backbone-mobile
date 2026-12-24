@@ -349,6 +349,10 @@ class SyncEngine(
             val lastSync = keyValueStorage.getLong(lastSyncKey) ?: 0L
 
             try {
+                // Taken before the first page: a record that changes while later pages are being
+                // fetched may be missing from them. The next pull has to cover that time again;
+                // pulling a record twice does no harm.
+                val pullStartedAt = Clock.System.now().toEpochMilliseconds()
                 var page = 1
                 var hasMore = true
                 var pullSucceeded = true
@@ -371,8 +375,7 @@ class SyncEngine(
 
                 // Only update timestamp when all pages fetched successfully
                 if (pullSucceeded) {
-                    val now = Clock.System.now().toEpochMilliseconds()
-                    keyValueStorage.putLong(lastSyncKey, now)
+                    keyValueStorage.putLong(lastSyncKey, pullStartedAt)
                 }
             } catch (e: CancellationException) {
                 throw e

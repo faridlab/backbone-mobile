@@ -11,9 +11,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Clock
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Tests that [SyncEngine] neither loses, repeats nor reorders changes. */
 class SyncEngineTest {
@@ -219,5 +222,22 @@ class SyncEngineTest {
         bed.engine.performFullSync()
 
         assertEquals(listOf("a", "a"), handler.pushed.map { it.entityId })
+    }
+
+    @Test
+    fun `the next pull covers the time this pull took`() = runTest {
+        var firstPageAt = 0L
+        FakeSyncHandler(onPull = { page ->
+            if (page == 1) {
+                firstPageAt = Clock.System.now().toEpochMilliseconds()
+                while (Clock.System.now().toEpochMilliseconds() <= firstPageAt) Unit
+            }
+            PullResult(hasMore = page == 1)
+        }).also(bed.registry::register)
+
+        bed.engine.performFullSync()
+
+        val lastSync = assertNotNull(bed.storage.getLong(SyncTestBed.LAST_SYNC_KEY))
+        assertTrue(lastSync <= firstPageAt, "last sync $lastSync is after the first page at $firstPageAt")
     }
 }
