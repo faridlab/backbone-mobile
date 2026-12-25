@@ -124,6 +124,9 @@ kotlin {
                 // Biometric authentication (fingerprint/face)
                 implementation(libs.androidx.biometric)
 
+                // Web pages over the app (Custom Tabs)
+                implementation(libs.androidx.browser)
+
                 // WorkManager for background sync scheduling
                 implementation(libs.androidx.work.runtime)
 

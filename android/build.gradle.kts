@@ -30,6 +30,12 @@ val localProperties = Properties().apply {
 fun setting(name: String): String? =
     (project.findProperty(name) as String? ?: localProperties.getProperty(name))?.takeIf { it.isNotBlank() }
 
+// What a product calls itself, in a file this skeleton does not have, so its clones take updates without conflicts.
+val product = Properties().apply {
+    val file = rootProject.file("product.properties")
+    if (file.exists()) file.reader().use { load(it) }
+}
+
 android {
     namespace = "id.startapp"
     compileSdk = 37
@@ -52,6 +58,10 @@ android {
         // Google Maps API key: set GOOGLE_MAPS_API_KEY in local.properties.
         // Get your API key from: https://console.cloud.google.com/apis/credentials
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = setting("GOOGLE_MAPS_API_KEY") ?: ""
+
+        // The name under the icon, and the scheme of the addresses that open the app.
+        manifestPlaceholders["APP_NAME"] = product.getProperty("APP_NAME") ?: "@string/app_name"
+        manifestPlaceholders["APP_URL_SCHEME"] = product.getProperty("APP_URL_SCHEME") ?: "mobileapp"
     }
 
     buildTypes {

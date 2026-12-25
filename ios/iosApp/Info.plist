@@ -5,7 +5,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>Backbone</string>
+    <string>$(APP_NAME)</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -53,7 +53,7 @@
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
 
-    <!-- URL Schemes for OAuth Deep Links -->
+    <!-- The app's URL scheme: the OAuth callback, and the "return" address of a page in the browser tab -->
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -63,7 +63,7 @@
             <string>id.startapp</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>mobileapp</string>
+                <string>$(APP_URL_SCHEME)</string>
             </array>
         </dict>
     </array>

@@ -58,8 +58,8 @@ open ios/iosApp.xcodeproj
 - Root package: `id.startapp.*`
 - Gradle root project: `backbone`
 - Android `applicationId`: `id.startapp` (debug suffix `.debug`)
-- Deep-link scheme: `mobileapp` (kept generic from upstream — rename to `backbone`
-  in `AndroidManifest.xml`, `Info.plist`, and `AppDelegate.swift` if you prefer)
+- App name and URL scheme: `Backbone` and `mobileapp`; a product sets its own, see
+  [App name](docs/APP_LAYOUT.md#app-name-and-launcher-icon)
 
 Modules you add should use `id.startapp.<module>.*` and plug into DI
 through new Koin modules passed to `initKoin { modules(...) }`.

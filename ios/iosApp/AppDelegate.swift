@@ -38,7 +38,7 @@ class AppDelegateBridge: NSObject, UIApplicationDelegate {
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
         // Handle OAuth deep links
-        if url.scheme == "mobileapp" && url.host == "oauth_redirect" {
+        if url.host == "oauth_redirect" {
             // Notify the app about OAuth callback
             NotificationCenter.default.post(
                 name: NSNotification.Name("OAuthCallback"),
@@ -56,8 +56,12 @@ struct ContentView: View {
             // Compose draws edge to edge and handles the insets itself, as on Android.
             .ignoresSafeArea()
             .onOpenURL { url in
+                // iOS only hands over addresses of the app's own scheme, set in ios/Configuration.
+                if url.host == "return" {
+                    Main_iosKt.closeInAppBrowser()
+                }
                 // Handle incoming URLs (OAuth callbacks, etc.)
-                if url.scheme == "mobileapp" && url.host == "oauth_redirect" {
+                if url.host == "oauth_redirect" {
                     NotificationCenter.default.post(
                         name: NSNotification.Name("OAuthCallback"),
                         object: url

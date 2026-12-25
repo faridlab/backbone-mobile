@@ -235,11 +235,12 @@ Brand(
 ### App name and launcher icon
 
 `Brand(name)` is the name inside the app. The name and icon on the device belong to each platform,
-and a product replaces them in its clone:
+and so does the scheme of the addresses that open the app (`mobileapp://...` here). A product sets both in two
+files this skeleton does not have, and replaces the icon in its clone:
 
 | | Android | iOS |
 |---|---|---|
-| Name | `app_name` in `android/src/main/res/values/strings.xml` | `CFBundleDisplayName` in `ios/iosApp/Info.plist` |
+| Name, scheme | `APP_NAME` and `APP_URL_SCHEME` in `product.properties`, in the root | The same two in `ios/Configuration/Product.xcconfig` |
 | Icon | `ic_launcher*` in `android/src/main/res/mipmap-*` | `ios/iosApp/Assets.xcassets/AppIcon.appiconset` |
 
 ## Home tab
@@ -434,3 +435,17 @@ placeholder or the unavailable icon.
   in. An expired session keeps them, as it keeps the offline data.
 - **Cached by address.** The server's cache headers are ignored, so a changed picture needs a new
   address.
+
+### Web pages over the app
+
+`rememberInAppBrowser()` opens a web page in the system's own browser tab over the app (Custom Tabs,
+`SFSafariViewController`), for pages the app must not read, such as a payment. `open(url)` is false when nothing can
+show the address.
+
+- **Coming back.** The page ends by opening `<APP_URL_SCHEME>://return`, from a button or, on Android, by itself. iOS
+  asks the person before a page opens an app without a tap.
+- **The address proves nothing.** Any page or app can open it, so it carries no result. Ask the server when the screen
+  is in front again.
+- **While the tab is open** the app is still active on iOS and can `close()` the tab itself, for example when the
+  server says the payment arrived. Do that from the component's scope, not from a `LaunchedEffect`: iOS does not redraw
+  a screen the tab covers. On Android the app's screen is stopped until the tab is gone.
