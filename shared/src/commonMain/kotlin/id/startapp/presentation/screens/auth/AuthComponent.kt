@@ -12,7 +12,9 @@ import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.essenty.statekeeper.SerializableContainer
+import id.startapp.presentation.navigation.PendingAction
 import id.startapp.presentation.navigation.popOnBack
+import id.startapp.presentation.screens.home.ScreenContent
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.shell.AppShell
@@ -30,6 +32,8 @@ import org.koin.core.Koin
 class AuthDependencies(
     val options: AuthOptions,
     val loginViewModel: (message: String?) -> LoginViewModel,
+    /** The product's sign-in screen; null shows Login. */
+    val signIn: SignInOpener? = null,
     val formViewModel: (form: AuthForm, email: String, codeSent: Boolean) -> AuthFormViewModel,
 )
 
@@ -40,6 +44,7 @@ fun authDependencies(koin: Koin) = AuthDependencies(
         val useCases = AuthFormUseCases(koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
         AuthFormViewModel(form, email, useCases, codeSent)
     },
+    signIn = koin.get<AppShell>().signIn,
 )
 
 /** The links Login offers; null means the screen is switched off. Each takes the typed email. */
@@ -54,6 +59,7 @@ class LoginLinks(
  *
  * @param message why sign-in is showing, as a key of the words table
  * @param onCancel leaves sign-in without signing in; null where there is nothing to go back to
+ * @param pending what waits for the session, shown by a product's sign-in screen
  */
 class AuthComponent(
     componentContext: ComponentContext,
@@ -62,6 +68,7 @@ class AuthComponent(
     private val onSignedIn: () -> Unit,
     private val context: CoroutineContext,
     val onCancel: (() -> Unit)? = null,
+    private val pending: PendingAction? = null,
 ) : ComponentContext by componentContext {
 
     /** Saved with the app's state, so it must never hold a password, a code or a token. */
@@ -98,9 +105,13 @@ class AuthComponent(
             val intro: String?,
             val termsUrl: String?,
         ) : Child
+
+        /** The product's screen, in place of Login. */
+        class Custom(val content: ScreenContent) : Child
     }
 
     private val navigation = StackNavigation<Config>()
+    private var reportedSignIn = false
 
     val stack: Value<ChildStack<Config, Child>> = childStack(
         source = navigation,
@@ -133,7 +144,7 @@ class AuthComponent(
     }
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
-        is Config.Login -> login(config, childContext)
+        is Config.Login -> dependencies.signIn?.let { custom(it, config, childContext) } ?: login(config, childContext)
         is Config.Form -> form(config, childContext)
     }
 
@@ -153,13 +164,33 @@ class AuthComponent(
                 )
             }
         }
-        val links = LoginLinks(
-            forgotPassword = link(AuthForm.ForgotPassword),
-            register = link(AuthForm.Register),
-            verifyEmail = if (dependencies.options.register) link(AuthForm.VerifyEmail) else null,
-        )
-        return Child.Login(viewModel, links)
+        return Child.Login(viewModel, links())
     }
+
+    private fun custom(opener: SignInOpener, config: Config.Login, childContext: ComponentContext): Child {
+        val request = SignInRequest(
+            message = config.message,
+            notice = config.notice,
+            email = config.email,
+            pending = pending,
+            links = links(),
+            onCancel = onCancel,
+            // Once, however often the screen says it: what waits for the session runs on the first.
+            onSignedIn = {
+                if (!reportedSignIn) {
+                    reportedSignIn = true
+                    onSignedIn()
+                }
+            },
+        )
+        return Child.Custom(opener.open(childContext, request))
+    }
+
+    private fun links() = LoginLinks(
+        forgotPassword = link(AuthForm.ForgotPassword),
+        register = link(AuthForm.Register),
+        verifyEmail = if (dependencies.options.register) link(AuthForm.VerifyEmail) else null,
+    )
 
     private fun link(form: AuthForm): ((String) -> Unit)? {
         if (!isOffered(form)) return null

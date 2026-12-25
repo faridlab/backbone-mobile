@@ -140,7 +140,10 @@ class RootComponentTest {
     private fun RootComponent.signOut() {
         main.select(MainComponent.Config.Account)
         assertIs<MainComponent.Child.Account>(main.stack.value.active.instance)
-            .component.viewModel.onIntent(AccountIntent.SignOut)
+            .component.viewModel.run {
+                onIntent(AccountIntent.SignOut)
+                onIntent(AccountIntent.ConfirmSignOut)
+            }
     }
 
     @Test

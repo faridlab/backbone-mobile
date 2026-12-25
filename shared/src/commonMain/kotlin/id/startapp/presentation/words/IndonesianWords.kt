@@ -43,7 +43,9 @@ internal val indonesianWords: Map<String, String> = mapOf(
 
     "account.title" to "Akun",
     "account.sign_out" to "Keluar",
+    "account.sign_out_body" to "Anda perlu masuk lagi untuk memakai akun Anda.",
     "account.sign_out_incomplete" to "Anda sudah keluar, tetapi sebagian data tidak bisa dihapus dari perangkat ini.",
+    "account.sign_out_title" to "Keluar dari akun?",
     "account.unsent_body" to "Perubahan yang belum terkirim: {count}. Jika keluar, perubahan itu terhapus permanen.",
     "account.unsent_title" to "Keluar dan buang perubahan?",
 

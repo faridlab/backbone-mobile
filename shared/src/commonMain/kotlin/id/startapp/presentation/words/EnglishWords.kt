@@ -43,7 +43,9 @@ internal val englishWords: Map<String, String> = mapOf(
 
     "account.title" to "Account",
     "account.sign_out" to "Sign out",
+    "account.sign_out_body" to "You will need to sign in again to use your account.",
     "account.sign_out_incomplete" to "Signed out, but some data could not be removed from this device.",
+    "account.sign_out_title" to "Sign out?",
     "account.unsent_body" to "Changes not sent yet: {count}. Signing out deletes them for good.",
     "account.unsent_title" to "Sign out and lose changes?",
 

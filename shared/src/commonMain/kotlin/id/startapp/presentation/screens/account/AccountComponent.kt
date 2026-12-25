@@ -75,6 +75,9 @@ class AccountComponent(
 
     sealed interface Child {
         data object Overview : Child
+
+        /** The product's content, in place of the overview. */
+        class Custom(val content: ScreenContent) : Child
         class Section(val content: ScreenContent) : Child
         class ChangePassword(val viewModel: ChangePasswordViewModel) : Child
         class TwoFactor(val viewModel: TwoFactorViewModel) : Child
@@ -141,7 +144,9 @@ class AccountComponent(
     }
 
     private fun child(config: Config, childContext: ComponentContext): Child = when (config) {
-        Config.Overview -> Child.Overview
+        Config.Overview -> dependencies.shell.account.screen
+            ?.let { Child.Custom(it.open(childContext, accountActions(this, navigator, scope))) }
+            ?: Child.Overview
         Config.ChangePassword -> Child.ChangePassword(
             childContext.instanceKeeper.getOrCreate { dependencies.changePasswordViewModel() },
         )

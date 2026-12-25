@@ -54,18 +54,24 @@ private val CONTENT_MAX_WIDTH = 420.dp
 /** @param isOnline whether a sync can reach the server now */
 @Composable
 fun AccountScreen(component: AccountComponent, isOnline: Boolean) {
+    val state by component.viewModel.state.collectAsState()
     Children(
         stack = component.stack,
         animation = backGestureAnimation(component.backHandler, component::close),
     ) { created ->
         when (val child = created.instance) {
             AccountComponent.Child.Overview -> Overview(component, isOnline)
+            is AccountComponent.Child.Custom -> child.content.Content()
             is AccountComponent.Child.Section -> child.content.Content()
             is AccountComponent.Child.ChangePassword -> ChangePasswordScreen(child.viewModel, component::close)
             is AccountComponent.Child.TwoFactor -> TwoFactorScreen(child.viewModel, component::close)
             AccountComponent.Child.Removed -> Unit
         }
     }
+    // Here, so that a product's content asks the same questions as the overview.
+    state.unsentChanges?.let { UnsentChangesDialog(it, component.viewModel::onIntent) }
+    if (state.isConfirmingSignOut) SignOutDialog(component.viewModel::onIntent)
+    if (state.isConfirmingEverywhere) EverywhereDialog(component.viewModel::onIntent)
 }
 
 @Composable
@@ -88,7 +94,7 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
                 }
                 if (shell.account.showAppearance && !shell.brand.lightOnly) AppearanceChoice(component)
                 if (shell.account.showLanguage) LanguageChoice(component)
-                if (!main.isGuest) Sync(component.sync, isOnline)
+                if (!main.isGuest && shell.account.showSync) Sync(component.sync, isOnline)
                 main.settings.forEach { section ->
                     Heading(words(section.title))
                     section.items.forEach { item -> Row(words(item.label), onClick = { component.open(item.id) }) }
@@ -102,8 +108,6 @@ private fun Overview(component: AccountComponent, isOnline: Boolean) {
             }
         }
     }
-    state.unsentChanges?.let { UnsentChangesDialog(it, component.viewModel::onIntent) }
-    if (state.isConfirmingEverywhere) EverywhereDialog(component.viewModel::onIntent)
 }
 
 @Composable
@@ -112,16 +116,34 @@ private fun Security(component: AccountComponent, state: AccountState) {
     Heading(words("security.title"))
     Row(words("security.password.title"), onClick = component::openChangePassword)
     if (component.offersTwoFactor) Row(words("two_factor.title"), onClick = component::openTwoFactor)
-    Row(
-        words("security.sign_out_everywhere"),
-        onClick = { component.viewModel.onIntent(AccountIntent.SignOutEverywhere) }
-            .takeUnless { state.isSigningOut },
-    )
+    if (component.dependencies.shell.account.showSignOutEverywhere) {
+        Row(
+            words("security.sign_out_everywhere"),
+            onClick = { component.viewModel.onIntent(AccountIntent.SignOutEverywhere) }
+                .takeUnless { state.isSigningOut },
+        )
+    }
     if (state.everywhereFailed) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Row(words("security.everywhere_failed"), isProblem = true)
         }
     }
+}
+
+@Composable
+private fun SignOutDialog(onIntent: (AccountIntent) -> Unit) {
+    val words = LocalWords.current
+    AlertDialog(
+        onDismissRequest = { onIntent(AccountIntent.CancelSignOut) },
+        title = { Text(words("account.sign_out_title")) },
+        text = { Text(words("account.sign_out_body")) },
+        confirmButton = {
+            TertiaryButton(text = words("account.sign_out"), onClick = { onIntent(AccountIntent.ConfirmSignOut) })
+        },
+        dismissButton = {
+            TertiaryButton(text = words("common.cancel"), onClick = { onIntent(AccountIntent.CancelSignOut) })
+        },
+    )
 }
 
 @Composable

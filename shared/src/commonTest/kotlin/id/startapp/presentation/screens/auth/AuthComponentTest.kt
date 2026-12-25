@@ -1,5 +1,6 @@
 package id.startapp.presentation.screens.auth
 
+import androidx.compose.runtime.Composable
 import id.startapp.application.usecases.auth.EnrolAtSignInUseCase
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
@@ -12,6 +13,7 @@ import id.startapp.application.usecases.auth.useCases
 import id.startapp.application.usecases.auth.LoginUseCase
 import id.startapp.domain.auth.entity.LoginResult
 import id.startapp.domain.types.Result
+import id.startapp.presentation.screens.home.ScreenContent
 import id.startapp.presentation.screens.login.LoginIntent
 import id.startapp.presentation.screens.login.LoginViewModel
 import id.startapp.presentation.shell.AuthOptions
@@ -32,7 +34,11 @@ class AuthComponentTest {
 
     private val all = AuthOptions(register = true)
 
-    private fun component(options: AuthOptions, stateKeeper: StateKeeperDispatcher = StateKeeperDispatcher()): AuthComponent {
+    private fun component(
+        options: AuthOptions,
+        stateKeeper: StateKeeperDispatcher = StateKeeperDispatcher(),
+        signIn: SignInOpener? = null,
+    ): AuthComponent {
         val lifecycle = LifecycleRegistry()
         val component = AuthComponent(
             componentContext = DefaultComponentContext(lifecycle, stateKeeper = stateKeeper),
@@ -51,6 +57,7 @@ class AuthComponentTest {
                 formViewModel = { form, email, codeSent ->
                     AuthFormViewModel(form, email, repository.useCases(), codeSent, Dispatchers.Unconfined)
                 },
+                signIn = signIn,
             ),
             onSignedIn = {},
             context = Dispatchers.Unconfined,
@@ -71,6 +78,35 @@ class AuthComponentTest {
         onIntent(AuthFormIntent.PasswordChanged(password))
         onIntent(AuthFormIntent.ConfirmationChanged(password))
         onIntent(AuthFormIntent.Submit)
+    }
+
+    private val requests = mutableListOf<SignInRequest>()
+
+    private val own = SignInOpener { _, request ->
+        requests += request
+        object : ScreenContent {
+            @Composable
+            override fun Content() = Unit
+        }
+    }
+
+    @Test
+    fun `a product's sign-in screen takes Login's place and opens the other screens`() {
+        val auth = component(AuthOptions(), signIn = own)
+
+        assertIs<AuthComponent.Child.Custom>(auth.child)
+        val first = requests.single()
+        assertNull(first.pending)
+        assertNull(first.onCancel)
+        assertNull(first.links.register)
+
+        first.links.forgotPassword!!("me@example.com")
+        auth.form.viewModel.send()
+        auth.form.viewModel.send()
+
+        assertIs<AuthComponent.Child.Custom>(auth.child)
+        assertEquals("auth.password_reset_done", requests.last().notice)
+        assertEquals("me@example.com", requests.last().email)
     }
 
     @Test

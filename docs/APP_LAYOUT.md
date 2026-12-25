@@ -75,6 +75,35 @@ read, so anything else is reached from there.
 - Account is a list: the profile, appearance, language, sync, the product's sections, about and
   signing out. A screen opened from it stays open like any other tab's.
 
+### A product's own sign-in screen
+
+`AppShell(signIn = ...)` replaces Login, both where sign-in comes first and over a guest's screen:
+
+```kotlin
+AppShell(
+    signIn = { context, request ->
+        object : ScreenContent {
+            @Composable
+            override fun Content() = ShopSignIn(context, request)
+        }
+    },
+)
+```
+
+`SignInRequest` says why it is showing (`message`, `notice`, `email`), what a guest asked for and waits
+(`pending`), how to leave without signing in (`onCancel`, null where there is nowhere to go) and how to
+finish (`onSignedIn`). `links` opens the skeleton's forgot-password, sign-up and verification screens,
+each null where Login would not offer it.
+
+- Sign in through `LoginUseCase` or `AuthRepository` and only then call `onSignedIn`, on the main
+  thread. They store the session and drop another person's local data. A sign-up that signs in does the
+  same, and what waited runs once, as after Login.
+- Everything Login does with an answer is now the screen's job, two-factor sign-in and an unverified
+  email included.
+- Keep view models in the context's instance keeper. What waits is saved with the app; anything typed
+  is not, and a password must never be.
+- The screen is built again after one of the linked screens finishes, so read `notice` and `email`.
+
 ## Account
 
 | Part | What it does |
@@ -85,7 +114,7 @@ read, so anything else is reached from there.
 | Security | Change password, two-factor sign-in where the product names its routes, and sign out everywhere |
 | Sync | Changes waiting, failed and in conflict, the last sync without errors, Sync now and Try again |
 | About | The brand's name, the app's version and the product's links |
-| Sign out | Ends this device's session only. A warning comes first while changes are unsent |
+| Sign out | Ends this device's session only. It asks first; while changes are unsent the question is a warning about them |
 
 ### Signing out
 
@@ -336,7 +365,8 @@ user without it; this only hides it, and the server still decides.
 
 `AccountContent` adds rows about the user, sections that open screens of the product's, links
 under About, and where two-factor sign-in is. It can also leave out the appearance or language choice; what was saved before still
-applies.
+applies. `showSignOutEverywhere = false` and `showSync = false` leave out those two; both show unless a
+product says otherwise.
 
 ```kotlin
 AppShell(
@@ -356,6 +386,23 @@ AppShell(
 A settings item's `screen` is a `ScreenOpener`, as a tab's is; its `onClose` returns to Account. Its
 id is kept in the saved navigation state. An item with a `permission` is hidden from a user without
 it, and a section with no item left is not shown. The labels are words, added as for a tab.
+
+### A product's own Account content
+
+`AccountContent(screen = ...)` replaces the tab's list with the product's screen, an `AccountOpener`.
+It gets `AccountActions`:
+
+| | |
+|---|---|
+| `navigator`, `user` | `user` is null for a guest, and while or when the profile cannot be read; `navigator.isSignedIn` tells which |
+| `signOut()`, `signOutState` | The skeleton's sign-out with its questions; the state has `isSigningOut` and `signOutProblem` |
+| `openChangePassword()`, `open(itemId)` | Opens change password, or one of `settings`, on top of the content; Back returns to it |
+| `language`, `chooseLanguage()` | The app's language |
+
+The content draws its own top bar and rows, so `profileRows`, `aboutLinks` and the `show...` switches do
+not apply to it. Two-factor sign-in, sign out everywhere, appearance and sync are only on the skeleton's
+list for now. `user` is read once per session: a screen that edits the profile shows the new values from
+its own data.
 
 ## Building blocks for screens
 

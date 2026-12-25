@@ -14,6 +14,7 @@ fun AuthScreen(component: AuthComponent) {
         when (val child = created.instance) {
             is AuthComponent.Child.Login -> LoginScreen(child.viewModel, child.links, component.onCancel)
             is AuthComponent.Child.Form -> AuthFormScreen(child.viewModel, child.back, child.intro, child.termsUrl)
+            is AuthComponent.Child.Custom -> child.content.Content()
         }
     }
 }
