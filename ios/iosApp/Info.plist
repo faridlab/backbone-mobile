@@ -79,7 +79,9 @@
         <true/>
     </dict>
 
-    <!-- Permissions -->
+    <!-- Permissions. Choosing a photo from the library needs none. -->
+    <key>NSCameraUsageDescription</key>
+    <string>$(CAMERA_USAGE)</string>
     <key>NSFaceIDUsageDescription</key>
     <string>We use Face ID for secure authentication.</string>
 </dict>
