@@ -77,7 +77,7 @@ class CreateRootComponentTest {
             single { createOnlineConnectivityMonitor() }
         }
         startKoin {
-            modules(appModules(platform))
+            modules(appModules(platform, module {}))
         }
     }
 
