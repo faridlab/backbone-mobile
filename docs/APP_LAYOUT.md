@@ -241,7 +241,8 @@ files this skeleton does not have, and replaces the icon in its clone:
 | | Android | iOS |
 |---|---|---|
 | Name, scheme | `APP_NAME` and `APP_URL_SCHEME` in `product.properties`, in the root | The same two in `ios/Configuration/Product.xcconfig` |
-| Store id, version | `APP_ID`, `APP_VERSION_CODE` and `APP_VERSION_NAME` in `product.properties` | Bundle identifier and version of the Xcode target |
+| Store id | `APP_ID` in `product.properties` | `APP_ID` in `ios/Configuration/Product.xcconfig` |
+| Version | `APP_VERSION_CODE` and `APP_VERSION_NAME` in `product.properties` | The version of the Xcode target |
 | Icon | `ic_launcher*` in `android/src/main/res/mipmap-*` | `ios/iosApp/Assets.xcassets/AppIcon.appiconset` |
 
 ## Home tab
