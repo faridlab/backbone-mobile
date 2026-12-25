@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 data class AccountState(
     /** Set while the user is asked whether to sign out although changes were not sent. */
     val unsentChanges: Long? = null,
+    /** Set while the user is asked whether to sign out, where nothing is unsent. */
+    val isConfirmingSignOut: Boolean = false,
     val isSigningOut: Boolean = false,
     /** Set while the user is asked whether to sign out on every device. */
     val isConfirmingEverywhere: Boolean = false,
@@ -55,7 +57,8 @@ class AccountViewModel(
         when (intent) {
             AccountIntent.SignOut -> {
                 everywhere = false
-                warnOrSignOut()
+                // The warning about unsent changes asks the same, so it is never both.
+                warnOr { setState { copy(isConfirmingSignOut = true, everywhereFailed = false) } }
             }
             AccountIntent.SignOutEverywhere -> setState {
                 copy(isConfirmingEverywhere = true, everywhereFailed = false)
@@ -63,21 +66,23 @@ class AccountViewModel(
             AccountIntent.ConfirmEverywhere -> {
                 everywhere = true
                 setState { copy(isConfirmingEverywhere = false) }
-                warnOrSignOut()
+                warnOr(::signOut)
             }
             AccountIntent.ConfirmSignOut -> signOut()
             AccountIntent.CancelSignOut ->
-                setState { copy(unsentChanges = null, isConfirmingEverywhere = false) }
+                setState { copy(unsentChanges = null, isConfirmingSignOut = false, isConfirmingEverywhere = false) }
         }
     }
 
-    private fun warnOrSignOut() {
+    private fun warnOr(otherwise: () -> Unit) {
         val unsent = pendingChanges()
-        if (unsent > 0) setState { copy(unsentChanges = unsent) } else signOut()
+        if (unsent > 0) setState { copy(unsentChanges = unsent) } else otherwise()
     }
 
     private fun signOut() {
-        setState { copy(isSigningOut = true, unsentChanges = null, everywhereFailed = false) }
+        setState {
+            copy(isSigningOut = true, unsentChanges = null, isConfirmingSignOut = false, everywhereFailed = false)
+        }
         viewModelScope.launch(context) {
             var unconfirmed: String? = null
             if (everywhere) {

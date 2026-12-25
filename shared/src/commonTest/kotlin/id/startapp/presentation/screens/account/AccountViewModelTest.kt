@@ -22,13 +22,27 @@ class AccountViewModelTest {
         context = Dispatchers.Unconfined,
     )
 
+    private fun AccountViewModel.signOut() {
+        onIntent(AccountIntent.SignOut)
+        onIntent(AccountIntent.ConfirmSignOut)
+    }
+
     @Test
-    fun `sign out goes straight through when everything was sent`() {
+    fun `sign out asks first where everything was sent`() {
         val vm = viewModel()
 
         vm.onIntent(AccountIntent.SignOut)
+        assertTrue(vm.currentState.isConfirmingSignOut)
+        assertEquals(0, repository.logoutCallCount)
+
+        vm.onIntent(AccountIntent.CancelSignOut)
+        assertEquals(false, vm.currentState.isConfirmingSignOut)
+        assertEquals(false, vm.currentState.isSignedOut)
+
+        vm.signOut()
 
         assertTrue(vm.currentState.isSignedOut)
+        assertEquals(false, vm.currentState.isConfirmingSignOut)
         assertNull(vm.currentState.signOutProblem)
     }
 
@@ -39,6 +53,8 @@ class AccountViewModelTest {
 
         vm.onIntent(AccountIntent.SignOut)
         assertEquals(3, vm.currentState.unsentChanges)
+        // One question, not two.
+        assertEquals(false, vm.currentState.isConfirmingSignOut)
         assertEquals(false, vm.currentState.isSignedOut)
 
         vm.onIntent(AccountIntent.CancelSignOut)
@@ -55,7 +71,7 @@ class AccountViewModelTest {
         repository.logoutResult = Result.Error(NetworkError.DatabaseError())
         val vm = viewModel()
 
-        vm.onIntent(AccountIntent.SignOut)
+        vm.signOut()
 
         assertTrue(vm.currentState.isSignedOut)
         assertNotNull(vm.currentState.signOutProblem)
@@ -63,7 +79,7 @@ class AccountViewModelTest {
 
     @Test
     fun `sign out ends this device only`() {
-        viewModel().onIntent(AccountIntent.SignOut)
+        viewModel().signOut()
 
         assertEquals(1, repository.logoutCallCount)
         assertEquals(0, repository.endAllSessionsCallCount)
@@ -120,7 +136,7 @@ class AccountViewModelTest {
         assertEquals(0, repository.logoutCallCount)
 
         // The plain sign out afterwards ends this device only.
-        vm.onIntent(AccountIntent.SignOut)
+        vm.signOut()
         assertTrue(vm.currentState.isSignedOut)
         assertEquals(1, repository.endAllSessionsCallCount)
     }

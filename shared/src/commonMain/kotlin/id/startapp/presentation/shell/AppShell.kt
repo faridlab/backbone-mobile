@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import id.startapp.domain.auth.entity.User
 import id.startapp.presentation.navigation.AppNavigator
 import id.startapp.presentation.navigation.PendingAction
+import id.startapp.presentation.screens.account.AccountOpener
+import id.startapp.presentation.screens.auth.SignInOpener
 import id.startapp.presentation.screens.home.ScreenOpener
 import kotlinx.coroutines.flow.Flow
 
@@ -32,6 +34,8 @@ enum class Access {
  * @property inbox shows a tab with the person's notifications between the product's tabs and Account
  * @property account what the Account tab shows of the product's
  * @property auth which screens Login leads to
+ * @property signIn replaces the sign-in screen, both where it comes first and over a guest's screen;
+ * null keeps the skeleton's
  * @property access whether guests may use the app
  * @property onPendingAction does what a screen asked the session gate for. It runs on the main thread
  * and the navigator it gets is the app's
@@ -47,6 +51,7 @@ class AppShell(
     val inbox: Boolean = false,
     val account: AccountContent = AccountContent(),
     val auth: AuthOptions = AuthOptions(),
+    val signIn: SignInOpener? = null,
     val home: ScreenOpener? = null,
     val covers: Map<String, ScreenOpener> = emptyMap(),
     val access: Access = Access.SignInFirst,
@@ -120,7 +125,12 @@ data class OnboardingPage(
  * @property showLanguage whether the language is offered
  * @property twoFactorPath where the service mounts its two-factor routes below its address, such as
  * `api/v1/me` for `/api/v1/me/mfa`; null leaves two-factor sign-in off Account
+ * @property showSignOutEverywhere whether signing out on every device is offered
+ * @property showSync whether the state of synchronisation and "Sync now" are shown
+ * @property screen replaces the tab's own content; null keeps the skeleton's list. The rows, links and
+ * switches above describe that list, so a replaced screen draws its own
  */
+@Suppress("LongParameterList") // Everything a product sets, each with a default and passed by name.
 class AccountContent(
     val profileRows: (User) -> List<ProfileRow> = { emptyList() },
     val settings: List<SettingsSection> = emptyList(),
@@ -128,6 +138,9 @@ class AccountContent(
     val showAppearance: Boolean = true,
     val showLanguage: Boolean = true,
     val twoFactorPath: String? = null,
+    val showSignOutEverywhere: Boolean = true,
+    val showSync: Boolean = true,
+    val screen: AccountOpener? = null,
 ) {
     init {
         val items = settings.flatMap { it.items }

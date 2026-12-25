@@ -308,6 +308,7 @@ class MainComponent(
                 onSignedIn = sessionLink.onSignedIn,
                 context = context,
                 onCancel = { coverStack.remove(cover) },
+                pending = cover.pending,
             ),
         )
         is Cover.Screen -> CoverChild.Screen(

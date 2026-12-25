@@ -3,6 +3,7 @@ package id.startapp.presentation.screens.main
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -12,6 +13,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -19,7 +21,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -27,6 +32,7 @@ import id.startapp.presentation.shell.LocalBrand
 import id.startapp.presentation.shell.NavigationStyle
 import id.startapp.presentation.shell.TabMark
 import id.startapp.presentation.words.LocalWords
+import kotlin.math.min
 
 private val MARK_LENGTH = 24.dp
 private val MARK_THICKNESS = 2.dp
@@ -34,6 +40,7 @@ private val BORDER = 1.dp
 
 /** Above this the badge says only that there are more. */
 private const val BADGE_MAX = 99
+private const val TAB_LABEL_MAX_FONT_SCALE = 1.3f
 
 @Composable
 internal fun BottomBar(items: List<TabItem>, selected: MainComponent.Config, onSelect: (MainComponent.Config) -> Unit) {
@@ -137,7 +144,13 @@ private fun Modifier.borderAlong(color: Color, atTop: Boolean): Modifier {
 private fun TabLabel(item: TabItem, style: NavigationStyle, isSelected: Boolean) {
     val text = LocalWords.current(item.label)
     val own = if (isSelected) style.selectedLabel else style.label
-    if (own == null) Text(text) else Text(text, style = own)
+    val density = LocalDensity.current
+    // A bar item has no room to grow: at large text sizes the label stops growing and keeps one line,
+    // as the platforms' own bars do. Screen readers still get the whole word.
+    val capped = Density(density.density, min(density.fontScale, TAB_LABEL_MAX_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped) {
+        Text(text, style = own ?: LocalTextStyle.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 // The label names each item for screen readers; the icon adds only what its badge counts.

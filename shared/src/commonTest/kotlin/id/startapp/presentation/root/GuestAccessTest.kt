@@ -57,6 +57,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import id.startapp.presentation.screens.auth.SignInOpener
+import id.startapp.presentation.screens.auth.SignInRequest
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -112,6 +115,7 @@ class GuestAccessTest {
         guest: Boolean = true,
         pages: List<OnboardingPage> = emptyList(),
         clear: (suspend () -> Result<Unit>)? = null,
+        signIn: SignInOpener? = null,
     ) {
         val lifecycle = LifecycleRegistry()
         val state = StateKeeperDispatcher(saved)
@@ -132,6 +136,7 @@ class GuestAccessTest {
                     )
                 },
                 formViewModel = { _, _, _ -> error("No test here opens a form") },
+                signIn = signIn,
             )
             val logout = LogoutUseCase(repository)
             root = RootComponent(
@@ -195,6 +200,54 @@ class GuestAccessTest {
             hasSession = true
             login.onIntent(LoginIntent.Submit)
         }
+    }
+
+    @Test
+    fun `the product's sign-in screen is told what waits and runs it once`() {
+        val requests = mutableListOf<SignInRequest>()
+        val host = Host(
+            signIn = { _, request ->
+                requests += request
+                object : ScreenContent {
+                    @Composable
+                    override fun Content() = Unit
+                }
+            },
+        )
+
+        host.main.withSession(SAVE_ITEM)
+        val request = requests.single()
+        assertEquals(SAVE_ITEM, request.pending)
+        assertNull(request.message)
+
+        // As a sign-up that signs in does, and then says so twice.
+        hasSession = true
+        request.onSignedIn()
+        request.onSignedIn()
+
+        assertEquals(listOf(SAVE_ITEM), ran)
+        assertEquals(MainComponent.Cover.None, host.cover)
+        assertEquals(false, host.main.viewModel.currentState.isGuest)
+    }
+
+    @Test
+    fun `leaving the product's sign-in screen drops what waited`() {
+        val requests = mutableListOf<SignInRequest>()
+        val host = Host(
+            signIn = { _, request ->
+                requests += request
+                object : ScreenContent {
+                    @Composable
+                    override fun Content() = Unit
+                }
+            },
+        )
+
+        host.main.withSession(SAVE_ITEM)
+        assertNotNull(requests.single().onCancel).invoke()
+
+        assertEquals(MainComponent.Cover.None, host.cover)
+        assertEquals(emptyList(), ran)
     }
 
     private fun restore(saved: String) = Host(Json.decodeFromString(SerializableContainer.serializer(), saved))
@@ -460,6 +513,7 @@ class GuestAccessTest {
 
         hasSession = false
         account.viewModel.onIntent(AccountIntent.SignOut)
+        account.viewModel.onIntent(AccountIntent.ConfirmSignOut)
 
         assertEquals(listOf("signedIn=true rebuilt=false"), ended)
     }
@@ -498,6 +552,7 @@ class GuestAccessTest {
 
         hasSession = false
         account.viewModel.onIntent(AccountIntent.SignOut)
+        account.viewModel.onIntent(AccountIntent.ConfirmSignOut)
 
         assertEquals(MainComponent.Config.Account, host.tab)
         assertTrue(host.main.viewModel.currentState.isGuest)
