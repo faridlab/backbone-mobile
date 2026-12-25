@@ -23,6 +23,7 @@ import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.OutboxManager
 import id.startapp.presentation.root.App
 import id.startapp.presentation.root.createRootComponent
+import id.startapp.presentation.util.SafariBrowser
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform
 import platform.UIKit.UIDevice
@@ -82,6 +83,9 @@ fun MainViewController(): UIViewController {
         }
     }
 }
+
+/** Called when a page in the browser tab opens the app's return address. */
+fun closeInAppBrowser() = SafariBrowser.close()
 
 /**
  * Helper to access UserDefaults on iOS.

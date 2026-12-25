@@ -1,0 +1,6 @@
+// What the app calls itself: the name under the icon, and the scheme of the addresses that open the app.
+APP_NAME = Backbone
+APP_URL_SCHEME = mobileapp
+
+// A product's own values, in a file this skeleton does not have. They win over the values above.
+#include? "Product.xcconfig"

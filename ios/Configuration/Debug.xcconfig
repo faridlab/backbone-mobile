@@ -2,5 +2,7 @@
 // "//" starts a comment in this file format, so a URL is written as http:/$()/host.
 API_BASE_URL = http:/$()/localhost:3000
 
+#include "App.xcconfig"
+
 // Per-developer overrides, ignored by git. They win over the values above.
 #include? "Local.xcconfig"
