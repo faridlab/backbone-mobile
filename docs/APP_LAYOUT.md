@@ -256,6 +256,12 @@ instead; the opener gets the id `home`, and its `onClose` does nothing.
 somebody's data has to return to zero when their session ends; the skeleton cannot know what a
 product counts, so the product does it in `onSessionEnded`.
 
+## Ending a session from the product
+
+A product that ends the session itself, for instance after deleting the account, clears what the auth
+repository holds and emits `AppEvent.SessionClosed(notice)`. The tabs become a guest's as when a session
+expires, and the person reads the words of `notice` instead of "session.expired".
+
 ## Full screens
 
 A full screen covers the tabs and the bar or rail, for what should own the window: one record with its

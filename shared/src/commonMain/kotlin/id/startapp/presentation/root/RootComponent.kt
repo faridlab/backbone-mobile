@@ -111,19 +111,23 @@ class RootComponent(
     init {
         scope.launch {
             dependencies.appEvents.collect { event ->
-                if (event == AppEvent.SessionExpired) sessionExpired()
+                when (event) {
+                    AppEvent.SessionExpired -> sessionEnded(SESSION_EXPIRED_MESSAGE)
+                    is AppEvent.SessionClosed -> sessionEnded(event.notice)
+                    else -> Unit
+                }
             }
         }
         scope.launch { leaveSplash() }
     }
 
-    private suspend fun sessionExpired() {
+    private suspend fun sessionEnded(notice: String) {
         if (guest == null) {
             val shown = stack.active.configuration
             val canEnd = shown !is Config.Auth && shown != Config.Onboarding
             if (canEnd) {
                 dependencies.onSessionEnded()
-                navigation.replaceAll(Config.Auth(SESSION_EXPIRED_MESSAGE))
+                navigation.replaceAll(Config.Auth(notice))
             }
             return
         }
@@ -134,7 +138,7 @@ class RootComponent(
         dependencies.onSessionEnded()
         guest.endSession()
         session.set(false)
-        rebuildMain(SESSION_EXPIRED_MESSAGE)
+        rebuildMain(notice)
     }
 
     // Also covers a restored Main whose session ended while the app was not running.

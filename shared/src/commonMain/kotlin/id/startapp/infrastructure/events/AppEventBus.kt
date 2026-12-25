@@ -53,6 +53,12 @@ sealed class AppEvent {
     data object OnboardingCompleted : AppEvent()
     data object SessionExpired : AppEvent()
 
+    /**
+     * The product ended the session itself, for instance because the account was deleted: handled like
+     * [SessionExpired], but the person reads the words of [notice] instead of being asked to sign in again.
+     */
+    data class SessionClosed(val notice: String) : AppEvent()
+
     // Sync lifecycle events
     data object ConnectivityChanged : AppEvent()
     data class SyncCompleted(val pushed: Int, val pulled: Int, val failed: Int, val conflicts: Int) : AppEvent()
