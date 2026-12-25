@@ -13,9 +13,16 @@ import java.io.File
 
 @Composable
 actual fun rememberImagePickerLauncher(
-    onImagePicked: (ByteArray) -> Unit
+    onFailed: () -> Unit,
+    onImagePicked: (ByteArray) -> Unit,
 ): ImagePickerLauncher {
     val context = LocalContext.current
+
+    // A photo kept in the cloud only may fail to open while offline.
+    fun deliver(uri: Uri) {
+        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (bytes != null) onImagePicked(bytes) else onFailed()
+    }
 
     // Hold a reference to the temp file URI so the callback can read from it
     val cameraImageUri = remember { mutableStateOf<Uri?>(null) }
@@ -26,10 +33,7 @@ actual fun rememberImagePickerLauncher(
     ) { success: Boolean ->
         if (success) {
             val uri = cameraImageUri.value
-            if (uri != null) {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                if (bytes != null) onImagePicked(bytes)
-            }
+            if (uri != null) deliver(uri)
         }
         // Clean up the temp file
         cameraImageFile.value?.delete()
@@ -52,10 +56,7 @@ actual fun rememberImagePickerLauncher(
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes != null) onImagePicked(bytes)
-        }
+        if (uri != null) deliver(uri)
     }
 
     return remember {
