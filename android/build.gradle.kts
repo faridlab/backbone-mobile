@@ -41,11 +41,13 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "id.startapp"
+        // The app's identity in the store: it can never change once published.
+        applicationId = product.getProperty("APP_ID") ?: "id.startapp"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        targetSdk = 36
+        // The store refuses an upload whose code is not higher than the last one.
+        versionCode = product.getProperty("APP_VERSION_CODE")?.toInt() ?: 1
+        versionName = product.getProperty("APP_VERSION_NAME") ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

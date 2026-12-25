@@ -1,6 +1,8 @@
 // What the app calls itself: the name under the icon, and the scheme of the addresses that open the app.
 APP_NAME = Backbone
 APP_URL_SCHEME = mobileapp
+// The app's identity in the store: it can never change once published.
+APP_ID = id.startapp
 // Why the app asks for the camera, shown when it asks.
 CAMERA_USAGE = The camera is used only when you choose to take a photo.
 

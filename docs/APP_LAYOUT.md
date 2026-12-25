@@ -241,6 +241,8 @@ files this skeleton does not have, and replaces the icon in its clone:
 | | Android | iOS |
 |---|---|---|
 | Name, scheme | `APP_NAME` and `APP_URL_SCHEME` in `product.properties`, in the root | The same two in `ios/Configuration/Product.xcconfig` |
+| Store id | `APP_ID` in `product.properties` | `APP_ID` in `ios/Configuration/Product.xcconfig` |
+| Version | `APP_VERSION_CODE` and `APP_VERSION_NAME` in `product.properties` | The version of the Xcode target |
 | Icon | `ic_launcher*` in `android/src/main/res/mipmap-*` | `ios/iosApp/Assets.xcassets/AppIcon.appiconset` |
 
 ## Home tab
@@ -253,6 +255,12 @@ instead; the opener gets the id `home`, and its `onClose` does nothing.
 `AppTab(badge = flow)` shows the flow's number on the tab while it is above zero. A number about
 somebody's data has to return to zero when their session ends; the skeleton cannot know what a
 product counts, so the product does it in `onSessionEnded`.
+
+## Ending a session from the product
+
+A product that ends the session itself, for instance after deleting the account, clears what the auth
+repository holds and emits `AppEvent.SessionClosed(notice)`. The tabs become a guest's as when a session
+expires, and the person reads the words of `notice` instead of "session.expired".
 
 ## Full screens
 

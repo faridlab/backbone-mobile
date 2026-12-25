@@ -420,6 +420,19 @@ class GuestAccessTest {
     }
 
     @Test
+    fun `a session the product closes clears the data and says the own words of the product`() {
+        hasSession = true
+        val host = Host()
+
+        hasSession = false
+        events.tryEmit(AppEvent.SessionClosed("account.deleted"))
+
+        assertTrue(host.main.viewModel.currentState.isGuest)
+        assertEquals(1, repository.logoutCallCount)
+        assertEquals("account.deleted", host.main.notice.message.value)
+    }
+
+    @Test
     fun `a tab only that user could see gives way to Home when the session ends`() {
         hasSession = true
         val host = Host()
