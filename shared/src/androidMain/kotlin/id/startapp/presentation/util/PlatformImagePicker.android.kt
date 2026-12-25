@@ -1,6 +1,6 @@
 package id.startapp.presentation.util
 
-import android.Manifest
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,18 +41,6 @@ actual fun rememberImagePickerLauncher(
         cameraImageFile.value = null
     }
 
-    // Permission launcher that launches camera on grant
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        if (isGranted) {
-            val uri = cameraImageUri.value
-            if (uri != null) {
-                cameraLauncher.launch(uri)
-            }
-        }
-    }
-
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -74,8 +62,13 @@ actual fun rememberImagePickerLauncher(
                 )
                 cameraImageFile.value = tempFile
                 cameraImageUri.value = uri
-                // Request CAMERA permission first, then launch on grant
-                permissionLauncher.launch(Manifest.permission.CAMERA)
+                // The phone's own camera app takes the photo, so this app needs no camera permission.
+                try {
+                    cameraLauncher.launch(uri)
+                } catch (_: ActivityNotFoundException) {
+                    tempFile.delete()
+                    onFailed()
+                }
             },
             onLaunchGallery = { galleryLauncher.launch("image/*") }
         )

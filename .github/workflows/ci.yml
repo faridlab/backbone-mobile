@@ -2,13 +2,13 @@
 #
 # The jobs run side by side, so a failure names the part that broke:
 #   checks   static analysis, unit tests and the generated-file size limit
-#   android  the debug APK still builds
+#   android  the debug APK still builds, and Android lint finds no errors
 #   codegen  code from the schema generator still compiles against the app and its tests pass
 #   ios      the shared code passes the same unit tests on iOS, and the app builds for the simulator
 #
 # Run the same thing locally:
 #   ./gradlew :shared:detekt :shared:testDebugUnitTest :shared:checkGeneratedFileSizes
-#   ./gradlew :android:assembleDebug
+#   ./gradlew :android:assembleDebug :android:lintDebug
 #   scripts/check-generated-code.sh              (needs the metaphor-schema binary)
 #   ./gradlew :shared:iosSimulatorArm64Test      (Mac with Apple silicon only)
 #   xcodebuild -project ios/iosApp.xcodeproj -scheme iosApp \
@@ -72,8 +72,8 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Build the debug APK
-        run: ./gradlew $GRADLE_FLAGS :android:assembleDebug
+      - name: Build the debug APK and run Android lint
+        run: ./gradlew $GRADLE_FLAGS :android:assembleDebug :android:lintDebug
 
   codegen:
     runs-on: ubuntu-latest
