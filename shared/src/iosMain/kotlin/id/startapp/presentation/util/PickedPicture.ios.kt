@@ -52,27 +52,30 @@ internal fun loadPickedPicture(provider: NSItemProvider, onImagePicked: (ByteArr
 internal fun pickedJpeg(url: NSURL): ByteArray? {
     @Suppress("UNCHECKED_CAST")
     val file = CFBridgingRetain(url) as CFURLRef
-    return CGImageSourceCreateWithURL(file, null).also { CFRelease(file) }?.toJpeg()
-}
-
-/** The picture in [data] as [toJpeg] makes it; null when it is not a picture. */
-@OptIn(ExperimentalForeignApi::class)
-internal fun pickedJpeg(data: NSData): ByteArray? {
-    @Suppress("UNCHECKED_CAST")
-    val bytes = CFBridgingRetain(data) as CFDataRef
-    return CGImageSourceCreateWithData(bytes, null).also { CFRelease(bytes) }?.toJpeg()
+    return CGImageSourceCreateWithURL(file, null).also { CFRelease(file) }?.toJpeg(MAX_PICKED_SIDE, PICKED_QUALITY)
 }
 
 /**
- * A JPEG of the first picture, upright, at most [MAX_PICKED_SIDE] pixels long, and with none of the
- * original's metadata. ImageIO scales while it decodes, so a large photo is never held whole in memory.
+ * The picture in [data] as [toJpeg] makes it; null when it is not a picture. A caller that has to send
+ * something smaller than what the picker hands over says how long its [side] may be.
  */
 @OptIn(ExperimentalForeignApi::class)
-private fun CGImageSourceRef.toJpeg(): ByteArray? {
+internal fun pickedJpeg(data: NSData, side: Int = MAX_PICKED_SIDE, quality: Double = PICKED_QUALITY): ByteArray? {
+    @Suppress("UNCHECKED_CAST")
+    val bytes = CFBridgingRetain(data) as CFDataRef
+    return CGImageSourceCreateWithData(bytes, null).also { CFRelease(bytes) }?.toJpeg(side, quality)
+}
+
+/**
+ * A JPEG of the first picture, upright, at most [side] pixels long, and with none of the original's
+ * metadata. A smaller picture keeps its size. ImageIO scales while it decodes, so a large photo is never held whole in memory.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun CGImageSourceRef.toJpeg(side: Int, quality: Double): ByteArray? {
     val image = withOptions(
         kCGImageSourceCreateThumbnailFromImageAlways to true,
         kCGImageSourceCreateThumbnailWithTransform to true,
-        kCGImageSourceThumbnailMaxPixelSize to MAX_PICKED_SIDE,
+        kCGImageSourceThumbnailMaxPixelSize to side,
     ) { CGImageSourceCreateThumbnailAtIndex(this, 0u, it) }
     CFRelease(this)
     if (image == null) return null
@@ -84,7 +87,7 @@ private fun CGImageSourceRef.toJpeg(): ByteArray? {
     val type = CFBridgingRetain("public.jpeg") as CFStringRef
     val destination = CGImageDestinationCreateWithData(sink, type, 1u, null)
     val written = destination != null && withOptions(
-        kCGImageDestinationLossyCompressionQuality to PICKED_QUALITY,
+        kCGImageDestinationLossyCompressionQuality to quality,
     ) {
         CGImageDestinationAddImage(destination, image, it)
         CGImageDestinationFinalize(destination)

@@ -73,6 +73,15 @@ class PickedPictureTest {
     }
 
     @Test
+    fun `a caller can ask for a shorter side`() {
+        val file = photo("public.jpeg", width = 4000, height = 3000, orientation = 6)
+
+        val picture = assertNotNull(pickedJpeg(assertNotNull(NSData.dataWithContentsOfURL(file)), side = 1600))
+
+        assertEquals(1200 to 1600, size(picture))
+    }
+
+    @Test
     fun `a file that is not a picture gives nothing`() {
         assertNull(pickedJpeg(write("not a picture".encodeToByteArray())))
     }
