@@ -11,6 +11,7 @@ import id.startapp.infrastructure.network.HttpClientFactory
 import id.startapp.infrastructure.push.PushNotificationManager
 import id.startapp.infrastructure.sync.BackgroundSyncManager
 import id.startapp.infrastructure.sync.OutboxManager
+import id.startapp.presentation.util.PlatformContext
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -29,6 +30,7 @@ class MobileApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        PlatformContext.applicationContext = this // the share sheet and the receipt printer need it
 
         CrashReporter.init(dsn = "", isDebug = BuildConfig.IS_DEBUG)
         Analytics.init(isDebug = BuildConfig.IS_DEBUG)
