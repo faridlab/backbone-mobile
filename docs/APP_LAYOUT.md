@@ -447,4 +447,5 @@ show the address.
 - **The address proves nothing.** Any page or app can open it, so it carries no result. Ask the server when the screen
   is in front again.
 - **While the tab is open** the app is still active on iOS and can `close()` the tab itself, for example when the
-  server says the payment arrived. On Android the app's screen is stopped until the tab is gone.
+  server says the payment arrived. Do that from the component's scope, not from a `LaunchedEffect`: iOS does not redraw
+  a screen the tab covers. On Android the app's screen is stopped until the tab is gone.
